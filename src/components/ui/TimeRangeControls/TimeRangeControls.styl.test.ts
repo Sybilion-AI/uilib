@@ -29,7 +29,7 @@ describe('TimeRangeControls styles', () => {
   // Every selector naming these classes has at least two classes: no
   // selector lists, nothing that leaves a one-class selector behind.
   it.each(['timeRangeToggleGroup', 'timeRangeSelectTrigger'])(
-    '%s is only ever selected with two classes',
+    '%s is only ever selected with two classes or more',
     name => {
       const selectors = [...css.matchAll(/([^{}]+)\{/g)]
         .map(m => m[1].trim())
@@ -37,7 +37,7 @@ describe('TimeRangeControls styles', () => {
       expect(selectors.length).toBeGreaterThan(0);
       for (const sel of selectors) {
         expect(sel).not.toContain(',');
-        expect(sel.match(/\.[\w-]+/g)).toHaveLength(2);
+        expect((sel.match(/\.[\w-]+/g) ?? []).length).toBeGreaterThanOrEqual(2);
       }
     },
   );
@@ -50,7 +50,7 @@ describe('TimeRangeControls styles', () => {
     expect(block(trigger, false)).toBe('flex');
     // Hidden only beside the toggle row; a TimeRangeSelect on its own stays.
     expect(block(trigger, true)).toBeUndefined();
-    expect(block('.timeRangeContainer .timeRangeSelectTrigger', true)).toBe(
+    expect(block(`.timeRangeContainer ${trigger}`, true)).toBe(
       'none',
     );
   });
