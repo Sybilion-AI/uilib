@@ -2,21 +2,27 @@
 
 $md = 768px
 
+// The toggle row and the select each carry their own component's `display`
+// (ToggleGroup's, Select's) in a rule as specific as one class. Which one wins
+// would then depend on stylesheet order, which an app that compiles these
+// styles itself does not keep: Select's `display flex` landed after the hide
+// rule and both controls showed on a wide screen. Nesting under the container
+// makes these two rules win whatever the order.
 .timeRangeContainer
   display flex
 
-.timeRangeToggleGroup
-  display none
-
-  @media (min-width: $md)
-    display flex
-
-.timeRangeSelectTrigger
-  display flex
-  width 10rem
-
-  @media (min-width: $md)
+  .timeRangeToggleGroup
     display none
+
+    @media (min-width: $md)
+      display flex
+
+  .timeRangeSelectTrigger
+    display flex
+    width 10rem
+
+    @media (min-width: $md)
+      display none
 
 .timeRangeSelectContent
   border-radius 0.75rem
