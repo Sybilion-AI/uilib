@@ -6,43 +6,45 @@ import { join } from 'path';
 import stylus from 'stylus';
 
 // jsdom applies no stylesheet, so this reads the compiled CSS instead.
-// Every rule here overrides a child component's one-class rule (Select's,
-// ToggleGroup's). If one of ours is a single class too, stylesheet order
-// decides, and an app that compiles uilib's styles itself showed the toggle
-// row and the select together on a wide screen (ENG-2640).
+// The show/hide rules override Select's and ToggleGroup's one-class
+// `display`. If ours were a single class too, stylesheet order would decide,
+// and an app that compiles uilib's styles itself showed the toggle row and
+// the select together on a wide screen (ENG-2640).
 const file = join(__dirname, 'TimeRangeControls.styl');
 const css = stylus(readFileSync(file, 'utf8'))
   .set('filename', file)
   .include(join(__dirname, '../../..'))
   .render();
 
-const selectorsFor = (name: string) =>
-  [...css.matchAll(/([^{}]+)\{/g)]
-    .map(m => m[1].trim())
-    .filter(sel => sel.includes(`.${name}`));
+const block = (selector: string, wide: boolean) => {
+  const escaped = selector.replace(/\./g, '\\.');
+  const rule = `${escaped}\\s*\\{\\s*display: (\\w+);`;
+  const re = wide
+    ? new RegExp(`@media \\(min-width: 768px\\)\\s*\\{\\s*${rule}`)
+    : new RegExp(`(?:^|\\})\\s*${rule}`);
+  return css.match(re)?.[1];
+};
 
 describe('TimeRangeControls styles', () => {
-  it.each([
-    'timeRangeToggleGroup',
-    'timeRangeSelectTrigger',
-    'timeRangeSelectContent',
-    'timeRangeToggleItem',
-    'timeRangeSelectItem',
-  ])('%s outranks a one-class rule', name => {
-    const selectors = selectorsFor(name);
-    expect(selectors.length).toBeGreaterThan(0);
-    for (const sel of selectors) {
-      expect((sel.match(/\.[\w-]+/g) ?? []).length).toBeGreaterThan(1);
-    }
-  });
+  // Each name is selected only as the doubled class: no lists, no
+  // descendants, nothing that leaves a one-class selector behind.
+  it.each(['timeRangeToggleGroup', 'timeRangeSelectTrigger'])(
+    '%s is only ever selected as a doubled class',
+    name => {
+      const selectors = [...css.matchAll(/([^{}]+)\{/g)]
+        .map(m => m[1].trim())
+        .filter(sel => new RegExp(`\\.${name}(?![\\w-])`).test(sel));
+      expect(selectors.length).toBeGreaterThan(0);
+      for (const sel of selectors) expect(sel).toBe(`.${name}.${name}`);
+    },
+  );
 
-  it('hides the select and shows the toggle row from 768px up', () => {
-    const wide = css.slice(css.indexOf('@media (min-width: 768px)'));
-    expect(wide).toMatch(
-      /\.timeRangeToggleGroup\.timeRangeToggleGroup\s*\{\s*display: flex/,
-    );
-    expect(css).toMatch(
-      /@media \(min-width: 768px\)\s*\{\s*\.timeRangeSelectTrigger\.timeRangeSelectTrigger\s*\{\s*display: none/,
-    );
+  it('shows the select on a phone and the toggle row from 768px up', () => {
+    const toggle = '.timeRangeToggleGroup.timeRangeToggleGroup';
+    const trigger = '.timeRangeSelectTrigger.timeRangeSelectTrigger';
+    expect(block(toggle, false)).toBe('none');
+    expect(block(toggle, true)).toBe('flex');
+    expect(block(trigger, false)).toBe('flex');
+    expect(block(trigger, true)).toBe('none');
   });
 });

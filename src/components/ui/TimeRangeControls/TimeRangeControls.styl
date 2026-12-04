@@ -2,13 +2,13 @@
 
 $md = 768px
 
-// Each rule below overrides a child component's own rule (ToggleGroup's,
-// Select's), which is as specific as one class. With one class each, the
-// winner would depend on stylesheet order, which an app that compiles these
-// styles itself does not keep: Select's `display flex` landed after the hide
-// rule and both controls showed on a wide screen (ENG-2640). The doubled
-// class wins whatever the order, and needs no parent (the select's menu is
-// portalled, and TimeRangeSelect is also rendered on its own).
+// The two show/hide rules override the child component's own `display`
+// (ToggleGroup's, Select's), which is as specific as one class. With one
+// class each, the winner would depend on stylesheet order, which an app that
+// compiles these styles itself does not keep: Select's `display flex` landed
+// after the hide rule and both controls showed on a wide screen (ENG-2640).
+// The doubled class outranks those one-class rules whatever the order, and
+// needs no parent (TimeRangeSelect is also rendered on its own).
 .timeRangeContainer
   display flex
 
@@ -25,11 +25,11 @@ $md = 768px
   @media (min-width: $md)
     display none
 
-.timeRangeSelectContent.timeRangeSelectContent
+.timeRangeSelectContent
   border-radius 0.75rem
 
-.timeRangeToggleItem.timeRangeToggleItem
+.timeRangeToggleItem
   padding var(--p-2) var(--p-3)
 
-.timeRangeSelectItem.timeRangeSelectItem
+.timeRangeSelectItem
   border-radius 0.5rem
