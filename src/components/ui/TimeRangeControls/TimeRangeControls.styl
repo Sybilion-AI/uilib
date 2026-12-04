@@ -2,20 +2,28 @@
 
 $md = 768px
 
+// The two show/hide rules override the child component's own `display`
+// (ToggleGroup's, Select's), which is as specific as one class. With one
+// class each, the winner would depend on stylesheet order, which an app that
+// compiles these styles itself does not keep: Select's `display flex` landed
+// after the hide rule and both controls showed on a wide screen (ENG-2640).
+// Two classes outrank those one-class rules whatever the order.
 .timeRangeContainer
   display flex
 
-.timeRangeToggleGroup
+.timeRangeToggleGroup.timeRangeToggleGroup
   display none
 
   @media (min-width: $md)
     display flex
 
-.timeRangeSelectTrigger
+.timeRangeSelectTrigger.timeRangeSelectTrigger
   display flex
   width 10rem
 
-  @media (min-width: $md)
+// Only beside the toggle row: a TimeRangeSelect rendered on its own stays.
+@media (min-width: $md)
+  .timeRangeContainer .timeRangeSelectTrigger.timeRangeSelectTrigger
     display none
 
 .timeRangeSelectContent
