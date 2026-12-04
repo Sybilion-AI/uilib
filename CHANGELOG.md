@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.8.12](https://github.com/Sybilion-AI/uilib/compare/v1.8.11...v1.8.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **TimeRangeControls:** one range control whatever the stylesheet order (ENG-2640) ([#30](https://github.com/Sybilion-AI/uilib/issues/30)) ([17d5d28](https://github.com/Sybilion-AI/uilib/commit/17d5d288c0ae306f04525c8ad0f97ad48287a599))
+
 ### [1.8.11](https://github.com/Sybilion-AI/uilib/compare/v1.8.10...v1.8.11) (2026-11-26)
 
 
