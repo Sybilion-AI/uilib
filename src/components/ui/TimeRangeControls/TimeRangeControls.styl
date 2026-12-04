@@ -7,8 +7,7 @@ $md = 768px
 // class each, the winner would depend on stylesheet order, which an app that
 // compiles these styles itself does not keep: Select's `display flex` landed
 // after the hide rule and both controls showed on a wide screen (ENG-2640).
-// The doubled class outranks those one-class rules whatever the order, and
-// needs no parent (TimeRangeSelect is also rendered on its own).
+// Two classes outrank those one-class rules whatever the order.
 .timeRangeContainer
   display flex
 
@@ -22,7 +21,9 @@ $md = 768px
   display flex
   width 10rem
 
-  @media (min-width: $md)
+// Only beside the toggle row: a TimeRangeSelect rendered on its own stays.
+@media (min-width: $md)
+  .timeRangeContainer .timeRangeSelectTrigger
     display none
 
 .timeRangeSelectContent
