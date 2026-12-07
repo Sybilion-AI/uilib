@@ -166,6 +166,18 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(true);
   });
 
+  it('forgets a window-kept mark when focus comes back elsewhere', () => {
+    const [one, two] = renderRows();
+    pointerMove(one, 'mouse');
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(one);
+    hasFocus.mockRestore();
+    // The window comes back on Two, then a key moves focus to One.
+    fireEvent.focus(two);
+    fireEvent.focus(one);
+    expect(has(one)).toBe(false);
+  });
+
   it('a lock or IME key leaves the mark', () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');

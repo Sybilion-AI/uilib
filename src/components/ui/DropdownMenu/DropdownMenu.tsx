@@ -36,6 +36,10 @@ type RowHandlers = {
 // later (a key, a click elsewhere) never sees it, and no detached row is kept.
 let focusingRow: HTMLElement | null = null;
 
+// The marked row the window took focus from, so its focus coming back with
+// the window keeps the mark. Any other focus forgets it.
+let windowBlurredRow: HTMLElement | null = null;
+
 // Keys the menu acts on: they move focus or act on the row, so the row is
 // the keyboard's from then on. Any other key (a modifier, a lock key, an IME
 // key) leaves the mark alone.
@@ -101,19 +105,25 @@ function withPointerFocus({
       onPointerMove?.(e);
     },
     onFocus: (e: React.FocusEvent<HTMLDivElement>) => {
-      // Only sets: a focus with no mouse move behind it (the keyboard's, or
-      // the window's coming back) keeps whatever blur and keys left.
-      if (e.target === e.currentTarget && focusingRow === e.currentTarget) {
-        markPointerFocus(e.currentTarget, true);
+      const row = e.currentTarget;
+      if (e.target === row) {
+        // Marked when the mouse caused this focus, or when it is the window
+        // giving a marked row its focus back; any other focus (a key's) is
+        // the keyboard's.
+        const back = windowBlurredRow === row;
+        windowBlurredRow = null;
+        if (focusingRow === row) markPointerFocus(row, true);
+        else if (!back) markPointerFocus(row, false);
       }
       onFocus?.(e);
     },
     onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
       const row = e.currentTarget;
-      // The window losing focus blurs the row too; it gets focus back with
-      // no mouse move when the window returns, so keep the mark then.
-      if (e.target === row && row.ownerDocument.hasFocus()) {
-        markPointerFocus(row, false);
+      if (e.target === row) {
+        // The window losing focus blurs the row too; remember it so the
+        // window's focus coming back keeps the mark.
+        if (row.ownerDocument.hasFocus()) markPointerFocus(row, false);
+        else if ('pointerFocus' in row.dataset) windowBlurredRow = row;
       }
       onBlur?.(e);
     },
