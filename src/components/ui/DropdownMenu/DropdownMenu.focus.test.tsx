@@ -89,7 +89,7 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(true);
     // jsdom's document never has focus; a real page does while in use.
     const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
-    fireEvent.blur(one);
+    fireEvent.focusOut(one);
     hasFocus.mockRestore();
     expect(has(one)).toBe(false);
     expect(onPointerMove).toHaveBeenCalled();
@@ -154,27 +154,31 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(false);
   });
 
-  it('keeps the mark across a window switch', () => {
+  it('keeps the mark across a window switch', async () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
+    await act(async () => {});
+    expect(has(one)).toBe(true);
     // The window blurs the row (the document has no focus), then gives the
     // row focus back with no mouse move.
     const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
-    fireEvent.blur(one);
+    fireEvent.focusOut(one);
     hasFocus.mockRestore();
-    fireEvent.focus(one);
+    fireEvent.focusIn(one);
     expect(has(one)).toBe(true);
   });
 
-  it('forgets a window-kept mark when focus comes back elsewhere', () => {
+  it('forgets a window-kept mark when focus comes back elsewhere', async () => {
     const [one, two] = renderRows();
     pointerMove(one, 'mouse');
+    await act(async () => {});
+    expect(has(one)).toBe(true);
     const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
-    fireEvent.blur(one);
+    fireEvent.focusOut(one);
     hasFocus.mockRestore();
     // The window comes back on Two, then a key moves focus to One.
-    fireEvent.focus(two);
-    fireEvent.focus(one);
+    fireEvent.focusIn(two);
+    fireEvent.focusIn(one);
     expect(has(one)).toBe(false);
   });
 
