@@ -1,7 +1,8 @@
 import type React from 'react';
+
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, fireEvent, render, screen } from '@testing-library/react';
 import stylus from 'stylus';
 
 import {
@@ -29,7 +30,9 @@ describe('DropdownMenu focus ring', () => {
         `\\.${row}\\[data-slot\\]:focus-visible:not\\(\\[data-disabled\\]\\)[^{]*\\{([^}]*)\\}`,
       ),
     );
-    expect(rule?.[1]).toMatch(/outline: var\(--focus-outline-width, 2px\) solid/);
+    expect(rule?.[1]).toMatch(
+      /outline: var\(--focus-outline-width, 2px\) solid/,
+    );
     expect(rule?.[1]).toMatch(
       /outline-offset: calc\(-1 \* var\(--focus-outline-width, 2px\)\)/,
     );
