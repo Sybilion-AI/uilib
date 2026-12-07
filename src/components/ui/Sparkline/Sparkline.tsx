@@ -55,7 +55,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       <div ref={ref} className={cn(S.sparklineContainer, className)} {...props}>
         <LineChart width={width} height={height} data={chartData}>
           <Line
-            type="monotone"
+            type="linear"
             dataKey="value"
             stroke={finalStrokeColor}
             strokeWidth={strokeWidth}

@@ -25,7 +25,7 @@ export function ChartExample() {
           <YAxis tickLine={false} axisLine={false} width={32} />
           <Line
             dataKey="v"
-            type="natural"
+            type="linear"
             stroke="var(--color-chart-1)"
             strokeWidth={2}
             dot={false}

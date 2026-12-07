@@ -23,7 +23,7 @@ export function ForecastLine({
 }: ForecastLineProps) {
   return (
     <Line
-      type="monotone"
+      type="linear"
       dataKey={dataKey}
       stroke={color}
       strokeWidth={1}

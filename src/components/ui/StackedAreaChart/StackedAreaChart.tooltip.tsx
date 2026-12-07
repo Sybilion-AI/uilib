@@ -11,14 +11,23 @@ export type TooltipRow = {
   color?: string;
 };
 
+const isNumber = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+
 /**
  * Tooltip rows in series order, showing real zeros, and colouring each row
  * from the chart config (an area's own colour is its white stack stroke).
+ * With `source` (the hovered row as given) and `layerKeys` (the drawn
+ * layers, bottom first), the layer rows come from the source: a row whose
+ * stack is not drawn, because a layer has no value, still lists the layer
+ * values it has. A layer with no value is left out, never shown as 0.
  */
 export function StackedTooltip({
   active,
   payload,
   label,
+  source,
+  layerKeys,
   config,
   valueFormatter,
   labelFormatter,
@@ -26,13 +35,23 @@ export function StackedTooltip({
   active?: boolean;
   payload?: ReadonlyArray<TooltipRow>;
   label?: unknown;
+  source?: Readonly<Record<string, unknown>>;
+  layerKeys?: readonly string[];
   config: ChartConfig;
   valueFormatter?: (value: number) => string;
   labelFormatter?: (value: string | number) => string;
 }) {
-  const rows = (payload ?? []).filter(
-    row => typeof row.value === 'number' && Number.isFinite(row.value),
-  );
+  const drawn = (payload ?? []).filter(row => isNumber(row.value));
+  const fromSource = source && layerKeys;
+  const layers = new Set(fromSource ? layerKeys : []);
+  const rows: TooltipRow[] = fromSource
+    ? [
+        ...layerKeys
+          .filter(key => isNumber(source[key]))
+          .map(key => ({ dataKey: key, name: key, value: source[key] })),
+        ...drawn.filter(row => !layers.has(String(row.dataKey ?? row.name))),
+      ]
+    : drawn;
   if (!active || rows.length === 0) return null;
   const x = typeof label === 'number' || typeof label === 'string' ? label : '';
   return (

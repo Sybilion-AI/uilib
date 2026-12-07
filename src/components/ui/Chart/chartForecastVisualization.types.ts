@@ -87,14 +87,6 @@ export interface QuantileBandConfig {
   strokeWidth?: number;
   strokeDasharray?: string;
   strokeOpacity?: number;
-  type?:
-    | 'monotone'
-    | 'linear'
-    | 'step'
-    | 'stepBefore'
-    | 'stepAfter'
-    | 'basis'
-    | 'natural';
   fillPattern?: 'solid' | 'dots' | 'lines';
   /**
    * List the range in the tooltip (default true). Read by the Recharts charts'
@@ -102,10 +94,11 @@ export interface QuantileBandConfig {
    */
   showInTooltip?: boolean;
   /**
-   * Fill across months with no range (default true). Read by the Recharts
-   * charts' bands (BaseChartWrapper, ChartAreaInteractive's default mode),
-   * not by LightweightForecastChart or the intervals and thresholds overlays,
-   * which build their own bands.
+   * Fill across months with no range (default false: the band breaks there).
+   * Read by the Recharts charts' bands (BaseChartWrapper, ChartAreaInteractive
+   * and its intervals and thresholds overlays), not by
+   * LightweightForecastChart. The band is always drawn straight between
+   * months.
    */
   connectNulls?: boolean;
 }

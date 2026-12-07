@@ -273,8 +273,12 @@ export function BacktestChart({
         showTooltip={false}
         showLegend={false}
         showEndDots={false}
-        connectHistoryNulls
-        connectForecastNulls
+        // A month with no actual, or a forecast month with no value, is a
+        // gap: no line is drawn across it.
+        connectHistoryNulls={false}
+        connectForecastNulls={false}
+        // A value with gaps on both sides draws no line: it gets a dot.
+        dotLonePoints
         renderId={renderId}
         hasCombinedData={chartData.length > 0}
         loading={false}

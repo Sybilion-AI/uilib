@@ -48,7 +48,8 @@ export function QuantileBands({
                 ? `${quantileBandKey}-${index}`
                 : `quantile-band-${index}`
             }
-            type={band.type || 'monotone'}
+            // Straight between months: a curve would show values nobody gave.
+            type="linear"
             dataKey={band.key}
             name={band.name}
             stroke={band.strokeWidth ? fillColor : 'none'}
@@ -59,7 +60,7 @@ export function QuantileBands({
             // fillOpacity={band.opacity}
             legendType={showLegend === false ? 'none' : undefined}
             tooltipType={band.showInTooltip === false ? 'none' : undefined}
-            connectNulls={band.connectNulls ?? true}
+            connectNulls={band.connectNulls ?? false}
             dot={false}
             activeDot={false}
             isAnimationActive={animate}

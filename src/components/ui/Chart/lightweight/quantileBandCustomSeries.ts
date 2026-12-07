@@ -26,35 +26,18 @@ export type QuantileBandStyle = {
 
 type MediaXY = { x: number; y: number };
 
-/** Catmull–Rom segment chain → cubic Béziers (matches curved line feel). */
-function appendCatmullRomBezierChain(
+/**
+ * Straight segments through the points, like the chart's lines: a curve
+ * would show values between months that nobody gave.
+ */
+function appendPolyline(
   ctx: CanvasRenderingContext2D,
   pts: MediaXY[],
   startWithMoveTo: boolean,
 ): void {
   if (pts.length < 2) return;
-
-  if (pts.length === 2) {
-    if (startWithMoveTo) ctx.moveTo(pts[0].x, pts[0].y);
-    ctx.lineTo(pts[1].x, pts[1].y);
-    return;
-  }
-
-  if (startWithMoveTo) {
-    ctx.moveTo(pts[0].x, pts[0].y);
-  }
-
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
-  }
+  if (startWithMoveTo) ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
 }
 
 class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
@@ -112,10 +95,10 @@ class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
         .reverse();
 
       context.beginPath();
-      appendCatmullRomBezierChain(context, upper, true);
+      appendPolyline(context, upper, true);
       const last = segments[segments.length - 1]!;
       context.lineTo(last.x, last.yL);
-      appendCatmullRomBezierChain(context, lowerRev, false);
+      appendPolyline(context, lowerRev, false);
       context.closePath();
       context.fillStyle = style.fill;
       context.fill();

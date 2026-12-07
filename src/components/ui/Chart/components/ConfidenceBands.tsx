@@ -20,7 +20,7 @@ export function ConfidenceBands({
     <>
       {/* Lower boundary (invisible baseline) */}
       <Area
-        type="monotone"
+        type="linear"
         dataKey="lower_boundary"
         stroke="transparent"
         fill="transparent"
@@ -33,7 +33,7 @@ export function ConfidenceBands({
 
       {/* Upper boundary (creates fill between) */}
       <Area
-        type="monotone"
+        type="linear"
         dataKey="upper_boundary"
         stroke="transparent"
         fill={color}

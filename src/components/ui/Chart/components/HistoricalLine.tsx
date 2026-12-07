@@ -23,7 +23,7 @@ export function HistoricalLine({
 }: HistoricalLineProps) {
   return (
     <Line
-      type="monotone"
+      type="linear"
       dataKey={dataKey}
       stroke={color}
       strokeWidth={1}

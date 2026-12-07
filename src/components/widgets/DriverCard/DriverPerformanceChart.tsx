@@ -134,7 +134,7 @@ export function DriverPerformanceChart({
             domain={['dataMin', 'dataMax']}
           />
           <ChartTooltip cursor={false} content={renderTooltipContent} />
-          <Line dataKey="value" type="natural" stroke="var(--color-value)" />
+          <Line dataKey="value" type="linear" stroke="var(--color-value)" />
         </LineChart>
       </ChartContainer>
       {noSeriesData && (

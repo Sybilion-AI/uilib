@@ -310,7 +310,7 @@ export const ChartLines = memo(
           <Line
             key={dataKey}
             zIndex={historyZIndex}
-            type="monotone"
+            type="linear"
             dataKey={dataKey}
             stroke={color}
             strokeWidth={1}
@@ -358,7 +358,7 @@ export const ChartLines = memo(
         return (
           <Line
             key={`forecast-${id}`}
-            type="monotone"
+            type="linear"
             dataKey={dataKey}
             stroke={color}
             strokeWidth={1}

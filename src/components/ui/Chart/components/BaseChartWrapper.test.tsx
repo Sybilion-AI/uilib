@@ -334,11 +334,12 @@ describe('BaseChartWrapper range bands across missing months', () => {
       .length;
   };
 
-  it('fills across them by default', async () => {
-    expect(await areaMoves()).toBe(1);
+  // ENG-2505: a month with no range is a gap unless the band asks to fill.
+  it('leaves a gap by default', async () => {
+    expect(await areaMoves()).toBe(2);
   });
 
-  it('leaves a gap when the band says so', async () => {
-    expect(await areaMoves(false)).toBe(2);
+  it('fills across them when the band says so', async () => {
+    expect(await areaMoves(true)).toBe(1);
   });
 });
