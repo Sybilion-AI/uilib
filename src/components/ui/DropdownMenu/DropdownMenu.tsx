@@ -1,3 +1,4 @@
+import type React from 'react';
 import cn from 'classnames';
 
 import { CaretRight, Check, Circle } from '@phosphor-icons/react';
@@ -21,6 +22,34 @@ import type {
   DropdownMenuSubTriggerProps,
   DropdownMenuTriggerProps,
 } from './DropdownMenu.types';
+
+type InputHandlers = {
+  onPointerMove?: React.PointerEventHandler<HTMLDivElement>;
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+};
+
+/**
+ * Marks a menu panel with the last input that moved focus in it
+ * (`data-input="pointer"` or `"keyboard"`). Radix focuses the row under the
+ * pointer, and Chrome can count that as :focus-visible, so the stylesheet
+ * draws a row's focus ring only while the panel is not pointer-driven. A
+ * DOM attribute, not state: no re-render on every pointer move.
+ */
+function withInputModality({ onPointerMove, onKeyDown }: InputHandlers) {
+  return {
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      // A touch moves no focus between rows; a mouse or pen does.
+      if (e.pointerType !== 'touch') {
+        e.currentTarget.dataset.input = 'pointer';
+      }
+      onPointerMove?.(e);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+      e.currentTarget.dataset.input = 'keyboard';
+      onKeyDown?.(e);
+    },
+  };
+}
 
 function DropdownMenu({ ...props }: DropdownMenuProps) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -46,6 +75,8 @@ function DropdownMenuContent({
   sideOffset = 4,
   collisionPadding = 8,
   elevation = 'sm',
+  onPointerMove,
+  onKeyDown,
   ...props
 }: DropdownMenuContentProps) {
   return (
@@ -56,6 +87,7 @@ function DropdownMenuContent({
         collisionPadding={collisionPadding}
         className={cn(S.content, S[`elevation-${elevation}`], className)}
         {...props}
+        {...withInputModality({ onPointerMove, onKeyDown })}
       />
     </DropdownMenuPrimitive.Portal>
   );
@@ -204,6 +236,8 @@ function DropdownMenuSubTrigger({
 function DropdownMenuSubContent({
   className,
   collisionPadding = 8,
+  onPointerMove,
+  onKeyDown,
   ...props
 }: DropdownMenuSubContentProps) {
   return (
@@ -212,6 +246,7 @@ function DropdownMenuSubContent({
       collisionPadding={collisionPadding}
       className={cn(S.subContent, className)}
       {...props}
+      {...withInputModality({ onPointerMove, onKeyDown })}
     />
   );
 }
