@@ -1,6 +1,12 @@
 import type React from 'react';
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import stylus from 'stylus';
@@ -11,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
 } from './DropdownMenu';
 
 // ENG-2730: a keyboard-focused row draws the ring inside its edge; a row the
@@ -38,11 +45,15 @@ describe('DropdownMenu focus ring', () => {
     );
   });
 
-  it('insets the ring on the focused row only', () => {
+  it.each(ROWS)('%s insets the ring on the focused row only', row => {
     expect(css).toMatch(
-      /\.subTrigger\[data-slot\]:focus-visible:not\(\[data-disabled\]\)\s*\{\s*--focus-outline-offset: calc\(-1 \* var\(--focus-outline-width, 2px\)\);/,
+      new RegExp(
+        `\\.${row}\\[data-slot\\]:focus-visible:not\\(\\[data-disabled\\]\\)[^{]*\\{\\s*--focus-outline-offset: calc\\(-1 \\* var\\(--focus-outline-width, 2px\\)\\);`,
+      ),
     );
-    expect(css).not.toMatch(/\.subTrigger\s*\{\s*--focus-outline-offset/);
+    expect(css).not.toMatch(
+      new RegExp(`\\.${row}\\s*\\{[^}]*--focus-outline-offset`),
+    );
   });
 
   it.each(ROWS)('%s hides the ring on a row the mouse focused', row => {
@@ -80,10 +91,14 @@ describe('DropdownMenu focus ring', () => {
     return screen.getAllByRole('menuitem');
   };
 
-  // Each test starts as if the keyboard drove the menu last.
+  // Each test starts as if the keyboard drove the menu last, in a page that
+  // has focus (jsdom's document never does).
+  let hasFocus: jest.SpyInstance;
   beforeEach(() => {
     fireEvent.keyDown(document, { key: 'Tab' });
+    hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
   });
+  afterEach(() => hasFocus.mockRestore());
 
   it('marks a row the mouse focused', () => {
     const onPointerMove = jest.fn();
@@ -92,6 +107,50 @@ describe('DropdownMenu focus ring', () => {
     expect(document.activeElement).toBe(one);
     expect(has(one)).toBe(true);
     expect(onPointerMove).toHaveBeenCalled();
+  });
+
+  it('does not mark the row a modified key on the trigger focuses', async () => {
+    const [one] = renderRows();
+    pointerMove(one, 'mouse');
+    expect(has(one)).toBe(true);
+    cleanup();
+    render(
+      <DropdownMenu>
+        <DropdownMenuTrigger>Open</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem>Uno</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    act(() => trigger.focus());
+    fireEvent.keyDown(trigger, { key: 'ArrowDown', altKey: true });
+    const uno = await screen.findByRole('menuitem', { name: 'Uno' });
+    await act(async () => {});
+    expect(document.activeElement).toBe(uno);
+    expect(has(uno)).toBe(false);
+  });
+
+  it('does not mark a row Shift with an arrow focuses', () => {
+    const [one, two] = renderRows();
+    pointerMove(one, 'mouse');
+    fireEvent.keyDown(document, { key: 'ArrowRight', shiftKey: true });
+    act(() => two.focus());
+    expect(has(two)).toBe(false);
+  });
+
+  it('a row the mouse only crossed changes nothing', async () => {
+    const [one, two] = renderRows({
+      onPointerMove: (e: React.PointerEvent) => e.preventDefault(),
+    });
+    fireEvent.keyDown(document, { key: 'ArrowDown' });
+    act(() => two.focus());
+    pointerMove(one, 'mouse');
+    await act(async () => {});
+    // The window takes focus and gives it back to Two.
+    fireEvent.focusOut(two);
+    fireEvent.focusIn(two);
+    expect(has(two)).toBe(false);
   });
 
   it('does not mark a row a key on the trigger focuses', () => {
@@ -166,9 +225,10 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(true);
   });
 
-  it('marks nothing a key focuses after the window comes back', () => {
+  it('marks nothing a key focuses after the window comes back', async () => {
     const [one, two] = renderRows();
     pointerMove(one, 'mouse');
+    await act(async () => {});
     fireEvent.focusOut(one);
     // The window comes back with focus on the menu, not a row; a key then
     // moves focus to One.
@@ -183,6 +243,7 @@ describe('DropdownMenu focus ring', () => {
     pointerMove(one, 'mouse');
     fireEvent.focusOut(one);
     // The focus event of a background window arrives when it comes back.
+    hasFocus.mockReturnValue(false);
     pointerMove(two, 'mouse');
     fireEvent.focusIn(two);
     expect(has(two)).toBe(true);
