@@ -1,6 +1,7 @@
+import type React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import stylus from 'stylus';
 
 import {
@@ -66,12 +67,12 @@ describe('DropdownMenu focus ring', () => {
     return screen.getAllByRole('menuitem');
   };
 
-  it('marks a row that takes focus from the mouse, until it blurs', () => {
+  it('marks a row the mouse focused, until it blurs', () => {
     const onPointerMove = jest.fn();
     const onBlur = jest.fn();
     const [one] = renderRows({ onPointerMove, onBlur });
     pointerMove(one, 'mouse');
-    fireEvent.focus(one);
+    expect(document.activeElement).toBe(one);
     expect(has(one)).toBe(true);
     fireEvent.blur(one);
     expect(has(one)).toBe(false);
@@ -79,32 +80,40 @@ describe('DropdownMenu focus ring', () => {
     expect(onBlur).toHaveBeenCalled();
   });
 
-  it('does not mark a row that touch, pen or the keyboard focuses', () => {
-    const [one, two] = renderRows();
+  it('does not mark a row that touch or pen moves over', () => {
+    const [one] = renderRows();
     pointerMove(one, 'touch');
     pointerMove(one, 'pen');
-    fireEvent.focus(one);
     expect(has(one)).toBe(false);
-    // The mouse rests on Two, then a key moves focus onto it.
-    pointerMove(two, 'mouse');
+  });
+
+  it('does not mark a row the keyboard reaches under a resting mouse', async () => {
+    const [one, two] = renderRows();
+    pointerMove(one, 'mouse');
+    await act(async () => {});
+    // The mouse rests; a key moves focus on.
     fireEvent.keyDown(one, { key: 'ArrowDown' });
-    fireEvent.focus(two);
+    act(() => two.focus());
+    expect(document.activeElement).toBe(two);
     expect(has(two)).toBe(false);
   });
 
-  it('does not mark a row the mouse only crossed', () => {
-    const [one] = renderRows();
+  it('does not mark a row the mouse crossed without focusing', async () => {
+    const [one] = renderRows({
+      onPointerMove: (e: React.PointerEvent) => e.preventDefault(),
+    });
     pointerMove(one, 'mouse');
-    fireEvent.pointerLeave(one);
-    fireEvent.focus(one);
+    expect(document.activeElement).not.toBe(one);
+    await act(async () => {});
+    act(() => one.focus());
     expect(has(one)).toBe(false);
   });
 
-  it('a key clears the mark; a modifier key does not', () => {
+  it('a key clears the mark; a modifier or shortcut does not', () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
-    fireEvent.focus(one);
     fireEvent.keyDown(one, { key: 'Meta' });
+    fireEvent.keyDown(one, { key: 'c', metaKey: true });
     expect(has(one)).toBe(true);
     fireEvent.keyDown(one, { key: 'ArrowDown' });
     expect(has(one)).toBe(false);
@@ -113,7 +122,6 @@ describe('DropdownMenu focus ring', () => {
   it('marks a sub-menu trigger the same way', () => {
     const [, , more] = renderRows();
     pointerMove(more, 'mouse');
-    fireEvent.focus(more);
     expect(has(more)).toBe(true);
   });
 });

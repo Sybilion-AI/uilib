@@ -25,17 +25,27 @@ import type {
 
 type RowHandlers = {
   onPointerMove?: React.PointerEventHandler<HTMLDivElement>;
-  onPointerLeave?: React.PointerEventHandler<HTMLDivElement>;
   onFocus?: React.FocusEventHandler<HTMLDivElement>;
   onBlur?: React.FocusEventHandler<HTMLDivElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
 };
 
-// The row the mouse is over, until it leaves or a key is pressed. One mouse,
-// so one row for the whole page.
-let mouseRow: HTMLElement | null = null;
+// The row a mouse move is focusing, set only while that move's handlers run:
+// Radix's handler calls row.focus() synchronously after ours, and the focus
+// event fires inside that call. Cleared in a microtask, so a focus that comes
+// later (a key, a click elsewhere) never sees it, and no detached row is kept.
+let focusingRow: HTMLElement | null = null;
 
-const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+const MODIFIER_KEYS = new Set([
+  'Shift',
+  'Control',
+  'Alt',
+  'AltGraph',
+  'Meta',
+  'OS',
+  'Fn',
+  'CapsLock',
+]);
 
 function markPointerFocus(row: HTMLElement, on: boolean) {
   if (on === 'pointerFocus' in row.dataset) return;
@@ -44,18 +54,17 @@ function markPointerFocus(row: HTMLElement, on: boolean) {
 }
 
 /**
- * Marks a row that took focus from the mouse (`data-pointer-focus`). Radix
- * focuses the row under the mouse, and Chrome can count that as
- * :focus-visible, so the stylesheet draws no ring on such a row; its
- * background marks it. The mark is set when the row takes focus while the
- * mouse is over it and no key was pressed since, so a row the mouse only
- * crossed, or one the keyboard reaches, has none. Radix moves focus for a
- * mouse only, so a pen or touch counts as nothing. A DOM attribute, not
- * state: no re-render on pointer moves.
+ * Marks a row that the mouse focused (`data-pointer-focus`). Radix focuses the
+ * row under the mouse, and Chrome can count that as :focus-visible, so the
+ * stylesheet draws no ring on such a row; its background marks it. Only a
+ * focus that a mouse move itself caused sets the mark, so a row the mouse
+ * only crossed, or one the keyboard reaches, has none. The mark goes when the
+ * row blurs or a key (not a modifier or shortcut) is pressed on it. Radix
+ * moves focus for a mouse only, so a pen or touch sets nothing. A DOM
+ * attribute, not state: no re-render on pointer moves.
  */
 function withPointerFocus({
   onPointerMove,
-  onPointerLeave,
   onFocus,
   onBlur,
   onKeyDown,
@@ -63,27 +72,30 @@ function withPointerFocus({
   return {
     // Runs before Radix's own handler, which focuses the row.
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.pointerType === 'mouse') mouseRow = e.currentTarget;
+      if (e.pointerType === 'mouse') {
+        const row = e.currentTarget;
+        focusingRow = row;
+        queueMicrotask(() => {
+          if (focusingRow === row) focusingRow = null;
+        });
+      }
       onPointerMove?.(e);
-    },
-    onPointerLeave: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (mouseRow === e.currentTarget) mouseRow = null;
-      onPointerLeave?.(e);
     },
     onFocus: (e: React.FocusEvent<HTMLDivElement>) => {
       if (e.target === e.currentTarget) {
-        markPointerFocus(e.currentTarget, mouseRow === e.currentTarget);
+        markPointerFocus(e.currentTarget, focusingRow === e.currentTarget);
       }
       onFocus?.(e);
     },
     onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget)
+      if (e.target === e.currentTarget) {
         markPointerFocus(e.currentTarget, false);
+      }
       onBlur?.(e);
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (!MODIFIER_KEYS.has(e.key)) {
-        mouseRow = null;
+      const shortcut = e.metaKey || e.ctrlKey || e.altKey;
+      if (!shortcut && !MODIFIER_KEYS.has(e.key)) {
         markPointerFocus(e.currentTarget, false);
       }
       onKeyDown?.(e);
@@ -141,7 +153,6 @@ function DropdownMenuItem({
   inset,
   variant = 'default',
   onPointerMove,
-  onPointerLeave,
   onFocus,
   onBlur,
   onKeyDown,
@@ -156,7 +167,6 @@ function DropdownMenuItem({
       {...props}
       {...withPointerFocus({
         onPointerMove,
-        onPointerLeave,
         onFocus,
         onBlur,
         onKeyDown,
@@ -170,7 +180,6 @@ function DropdownMenuCheckboxItem({
   children,
   checked,
   onPointerMove,
-  onPointerLeave,
   onFocus,
   onBlur,
   onKeyDown,
@@ -184,7 +193,6 @@ function DropdownMenuCheckboxItem({
       {...props}
       {...withPointerFocus({
         onPointerMove,
-        onPointerLeave,
         onFocus,
         onBlur,
         onKeyDown,
@@ -213,7 +221,6 @@ function DropdownMenuRadioItem({
   className,
   children,
   onPointerMove,
-  onPointerLeave,
   onFocus,
   onBlur,
   onKeyDown,
@@ -226,7 +233,6 @@ function DropdownMenuRadioItem({
       {...props}
       {...withPointerFocus({
         onPointerMove,
-        onPointerLeave,
         onFocus,
         onBlur,
         onKeyDown,
@@ -292,7 +298,6 @@ function DropdownMenuSubTrigger({
   inset,
   children,
   onPointerMove,
-  onPointerLeave,
   onFocus,
   onBlur,
   onKeyDown,
@@ -306,7 +311,6 @@ function DropdownMenuSubTrigger({
       {...props}
       {...withPointerFocus({
         onPointerMove,
-        onPointerLeave,
         onFocus,
         onBlur,
         onKeyDown,
