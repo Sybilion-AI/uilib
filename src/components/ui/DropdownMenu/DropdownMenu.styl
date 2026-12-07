@@ -55,14 +55,15 @@
 // outside the row would be clipped by the menu's rounded, scrolling box.
 // Radix also focuses the row under the mouse, which Chrome can count as
 // :focus-visible, so a row the mouse focused (`data-pointer-focus`, set in
-// DropdownMenu.tsx until a key the menu acts on) draws no ring; its background
-// marks it. base.css draws the ring with specificity (0,3,0); these beat it on
-// the row only, so a control inside a row keeps its own ring.
+// DropdownMenu.tsx) draws no ring; its background marks it. base.css draws
+// the ring with specificity (0,3,0); these beat it on the row only, so a
+// control inside a row keeps its own ring.
 .item
 .checkboxItem
 .radioItem
 .subTrigger
-  // Set on the focused row only: a control inside a row inherits nothing.
+  // Set on the focused row only. Its children inherit it, but none of them
+  // can have focus while the row does, so no other ring moves inward.
   &[data-slot]:focus-visible:not([data-disabled])
     --focus-outline-offset calc(-1 * var(--focus-outline-width, 2px))
     focus-outline-style()

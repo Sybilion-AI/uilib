@@ -109,7 +109,7 @@ describe('DropdownMenu focus ring', () => {
     expect(onPointerMove).toHaveBeenCalled();
   });
 
-  it('does not mark the row a modified key on the trigger focuses', async () => {
+  it('does not mark the row a key on a real trigger focuses', async () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
     expect(has(one)).toBe(true);
@@ -149,6 +149,21 @@ describe('DropdownMenu focus ring', () => {
     await act(async () => {});
     // The window takes focus and gives it back to Two.
     fireEvent.focusOut(two);
+    fireEvent.focusIn(two);
+    expect(has(two)).toBe(false);
+  });
+
+  it('a row the mouse crossed in a background window changes nothing', async () => {
+    const [one, two] = renderRows({
+      onPointerMove: (e: React.PointerEvent) => e.preventDefault(),
+    });
+    fireEvent.keyDown(document, { key: 'ArrowDown' });
+    act(() => two.focus());
+    fireEvent.focusOut(two);
+    hasFocus.mockReturnValue(false);
+    pointerMove(one, 'mouse');
+    await act(async () => {});
+    hasFocus.mockReturnValue(true);
     fireEvent.focusIn(two);
     expect(has(two)).toBe(false);
   });
@@ -217,10 +232,12 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(false);
   });
 
-  it('keeps the mark when the window gives the row focus back', () => {
+  it('marks the row again when the window gives it focus back', async () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
+    await act(async () => {});
     fireEvent.focusOut(one);
+    expect(has(one)).toBe(false);
     fireEvent.focusIn(one);
     expect(has(one)).toBe(true);
   });
