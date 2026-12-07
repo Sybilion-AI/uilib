@@ -55,7 +55,7 @@
 // outside the row would be clipped by the menu's rounded, scrolling box.
 // Radix also focuses the row under the mouse, which Chrome can count as
 // :focus-visible, so a row the mouse focused (`data-pointer-focus`, set in
-// DropdownMenu.tsx until the row loses focus) draws no ring; its background
+// DropdownMenu.tsx until a key the menu acts on) draws no ring; its background
 // marks it. base.css draws the ring with specificity (0,3,0); these beat it on
 // the row only, so a control inside a row keeps its own ring.
 .item

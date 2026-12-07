@@ -80,20 +80,25 @@ describe('DropdownMenu focus ring', () => {
     return screen.getAllByRole('menuitem');
   };
 
-  it('marks a row the mouse focused, until it blurs', () => {
+  // Each test starts as if the keyboard drove the menu last.
+  beforeEach(() => {
+    fireEvent.keyDown(document, { key: 'Tab' });
+  });
+
+  it('marks a row the mouse focused', () => {
     const onPointerMove = jest.fn();
-    const onBlur = jest.fn();
-    const [one] = renderRows({ onPointerMove, onBlur });
+    const [one] = renderRows({ onPointerMove });
     pointerMove(one, 'mouse');
     expect(document.activeElement).toBe(one);
     expect(has(one)).toBe(true);
-    // jsdom's document never has focus; a real page does while in use.
-    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
-    fireEvent.focusOut(one);
-    hasFocus.mockRestore();
-    expect(has(one)).toBe(false);
     expect(onPointerMove).toHaveBeenCalled();
-    expect(onBlur).toHaveBeenCalled();
+  });
+
+  it('does not mark a row a key on the trigger focuses', () => {
+    const [one] = renderRows();
+    fireEvent.keyDown(document, { key: 'Enter' });
+    act(() => one.focus());
+    expect(has(one)).toBe(false);
   });
 
   it('does not mark a row that touch or pen moves over', () => {
@@ -121,7 +126,6 @@ describe('DropdownMenu focus ring', () => {
     pointerMove(one, 'mouse');
     expect(document.activeElement).not.toBe(one);
     await act(async () => {});
-    act(() => one.focus());
     expect(has(one)).toBe(false);
   });
 
@@ -154,32 +158,41 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(false);
   });
 
-  it('keeps the mark across a window switch', async () => {
+  it('keeps the mark when the window gives the row focus back', () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
-    await act(async () => {});
-    expect(has(one)).toBe(true);
-    // The window blurs the row (the document has no focus), then gives the
-    // row focus back with no mouse move.
-    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
     fireEvent.focusOut(one);
-    hasFocus.mockRestore();
     fireEvent.focusIn(one);
     expect(has(one)).toBe(true);
   });
 
-  it('forgets a window-kept mark when focus comes back elsewhere', async () => {
+  it('marks nothing a key focuses after the window comes back', () => {
     const [one, two] = renderRows();
     pointerMove(one, 'mouse');
-    await act(async () => {});
-    expect(has(one)).toBe(true);
-    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
     fireEvent.focusOut(one);
-    hasFocus.mockRestore();
-    // The window comes back on Two, then a key moves focus to One.
-    fireEvent.focusIn(two);
+    // The window comes back with focus on the menu, not a row; a key then
+    // moves focus to One.
+    fireEvent.focusIn(two.parentElement!);
+    fireEvent.keyDown(document, { key: 'ArrowDown' });
     fireEvent.focusIn(one);
     expect(has(one)).toBe(false);
+  });
+
+  it('marks a row the mouse focused while the window was away', () => {
+    const [one, two] = renderRows();
+    pointerMove(one, 'mouse');
+    fireEvent.focusOut(one);
+    // The focus event of a background window arrives when it comes back.
+    pointerMove(two, 'mouse');
+    fireEvent.focusIn(two);
+    expect(has(two)).toBe(true);
+  });
+
+  it('Shift with a navigation key leaves the mark', () => {
+    const [one] = renderRows();
+    pointerMove(one, 'mouse');
+    fireEvent.keyDown(one, { key: 'ArrowDown', shiftKey: true });
+    expect(has(one)).toBe(true);
   });
 
   it('a lock or IME key leaves the mark', () => {
