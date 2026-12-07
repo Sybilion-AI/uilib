@@ -30,38 +30,10 @@ type RowHandlers = {
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
 };
 
-// What last drove a menu: a mouse move that focused a row, or a key pressed
-// anywhere (the trigger included), as Radix itself tells keyboard use from
-// pointer use. Starts as the keyboard, so a row nothing has shown to be the
-// mouse's draws its ring.
-let lastInput: 'keyboard' | 'pointer' = 'keyboard';
-
-// Keys held for another key or for the system: on their own they say nothing
-// about who drives the menu (Alt+Tab to another window, a lock key).
-const MODIFIER_KEYS = new Set([
-  'Shift',
-  'Control',
-  'Alt',
-  'AltGraph',
-  'Meta',
-  'OS',
-  'Hyper',
-  'Super',
-  'Fn',
-  'FnLock',
-  'CapsLock',
-  'NumLock',
-  'ScrollLock',
-  'Symbol',
-  'SymbolLock',
-  'Process',
-  'Dead',
-  'Unidentified',
-]);
-
 // Keys a row acts on: they move focus from it or act on it, so the row is
-// the keyboard's from then on. Shift with a navigation key, a shortcut, and
-// the keys above leave the row's mark alone, since the row keeps focus.
+// the keyboard's from then on. Shift with a navigation key, a shortcut, a
+// modifier, a lock key or an IME key leaves the row's mark alone, since the
+// row keeps focus.
 const NAV_KEYS = new Set([
   'ArrowUp',
   'ArrowDown',
@@ -80,33 +52,39 @@ const isRowKey = (e: React.KeyboardEvent) =>
     ? !e.shiftKey
     : ACTION_KEYS.has(e.key) || e.key.length === 1);
 
-// One capture listener per document, added the first time a row is used.
-const listening = new WeakSet<Document>();
-function listenForKeys(doc: Document) {
-  if (listening.has(doc)) return;
-  listening.add(doc);
-  doc.addEventListener(
-    'keydown',
-    e => {
-      if (!MODIFIER_KEYS.has(e.key)) {
-        lastInput = 'keyboard';
-        awayRow = null;
-      }
-    },
-    true,
-  );
-}
-
 // The row a mouse move is focusing, set only while that move's handlers run:
 // Radix's handler calls row.focus() synchronously after ours, and the focus
-// event fires inside that call. Cleared in a microtask, so no detached row is
-// kept.
+// event fires inside that call. Cleared in a microtask.
 let movingOnto: HTMLElement | null = null;
 
 // The row a mouse move asked to focus while the window was in the
 // background: its focus event is held back until the window is active again,
-// after the move's microtask. Forgotten on the next key.
+// after the move's microtask.
 let awayRow: HTMLElement | null = null;
+
+// The marked row the window took focus from, so the window giving it focus
+// back keeps the mark.
+let keptRow: HTMLElement | null = null;
+
+// One capture listener per document, added the first time the mouse moves
+// over a row (no row is marked before): a focus landing anywhere else
+// forgets the rows above, so no detached row is kept for long.
+const listening = new WeakSet<Document>();
+function listenForFocus(doc: Document) {
+  if (listening.has(doc)) return;
+  listening.add(doc);
+  doc.addEventListener(
+    'focusin',
+    e => {
+      if (keptRow && e.target !== keptRow) {
+        markPointerFocus(keptRow, false);
+        keptRow = null;
+      }
+      if (awayRow && e.target !== awayRow) awayRow = null;
+    },
+    true,
+  );
+}
 
 function markPointerFocus(row: HTMLElement, on: boolean) {
   if (on === 'pointerFocus' in row.dataset) return;
@@ -117,14 +95,13 @@ function markPointerFocus(row: HTMLElement, on: boolean) {
 /**
  * Marks a row that the mouse focused (`data-pointer-focus`). Radix focuses the
  * row under the mouse, and Chrome can count that as :focus-visible, so the
- * stylesheet draws no ring on such a row; its background marks it. A row is
- * marked when it gets focus and the last thing that drove the menu was a
- * mouse move that focused a row, so a row the keyboard reaches is not, a row
- * the mouse only crossed changes nothing, and the window giving focus back
- * keeps what the row had. A key the row acts on, or the row losing focus,
- * clears its mark. Radix moves focus for a mouse only, so a
- * pen or touch sets nothing. A DOM attribute, not state: no re-render on
- * pointer moves.
+ * stylesheet draws no ring on such a row; its background marks it. Only a
+ * focus that a mouse move caused sets the mark, so a row the keyboard,
+ * assistive technology or code focuses has none, and a row the mouse only
+ * crossed changes nothing. The mark goes when the row loses focus or a key
+ * the row acts on is pressed on it; a window switch keeps it. Radix moves
+ * focus for a mouse only, so a pen or touch sets nothing. A DOM attribute,
+ * not state: no re-render on pointer moves.
  */
 function withPointerFocus({
   onPointerMove,
@@ -140,17 +117,18 @@ function withPointerFocus({
         const native = e.nativeEvent;
         const doc = row.ownerDocument;
         const wasFocused = row.matches(':focus');
-        listenForKeys(doc);
         const away = !doc.hasFocus();
+        listenForFocus(doc);
         movingOnto = row;
         queueMicrotask(() => {
           if (movingOnto === row) movingOnto = null;
-          if (away && !native.defaultPrevented) awayRow = row;
+          // A handler can say this move is not a pointer focus (a consumer's
+          // preventDefault, or Radix's move into a sub-menu).
+          if (native.defaultPrevented) return;
+          if (away) awayRow = row;
           // Already focused (by a key): no focus event follows, so mark it
-          // here, unless a handler said this move is not a pointer focus (a
-          // consumer's preventDefault, or Radix's move into a sub-menu).
-          if (wasFocused && !native.defaultPrevented && row.matches(':focus')) {
-            lastInput = 'pointer';
+          // here.
+          else if (wasFocused && row.matches(':focus')) {
             markPointerFocus(row, true);
           }
         });
@@ -160,18 +138,24 @@ function withPointerFocus({
     onFocus: (e: React.FocusEvent<HTMLDivElement>) => {
       const row = e.currentTarget;
       if (e.target === row) {
-        listenForKeys(row.ownerDocument);
-        if (movingOnto === row || awayRow === row) lastInput = 'pointer';
+        if (movingOnto === row || awayRow === row) {
+          markPointerFocus(row, true);
+        } else if (keptRow !== row) {
+          markPointerFocus(row, false);
+        }
         awayRow = null;
-        markPointerFocus(row, lastInput === 'pointer');
+        keptRow = null;
       }
       onFocus?.(e);
     },
-    // The mark means something only on the focused row; a focus coming back
-    // with the window works it out again.
     onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget)
-        markPointerFocus(e.currentTarget, false);
+      const row = e.currentTarget;
+      if (e.target === row && 'pointerFocus' in row.dataset) {
+        // The window losing focus blurs the row too; the page has no focus
+        // then.
+        if (row.ownerDocument.hasFocus()) markPointerFocus(row, false);
+        else keptRow = row;
+      }
       onBlur?.(e);
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {

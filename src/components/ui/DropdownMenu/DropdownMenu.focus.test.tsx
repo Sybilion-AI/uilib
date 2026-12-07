@@ -159,8 +159,8 @@ describe('DropdownMenu focus ring', () => {
     });
     fireEvent.keyDown(document, { key: 'ArrowDown' });
     act(() => two.focus());
-    fireEvent.focusOut(two);
     hasFocus.mockReturnValue(false);
+    fireEvent.focusOut(two);
     pointerMove(one, 'mouse');
     await act(async () => {});
     hasFocus.mockReturnValue(true);
@@ -232,38 +232,70 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(false);
   });
 
-  it('marks the row again when the window gives it focus back', async () => {
+  // The window losing focus blurs the row while the page has no focus.
+  const windowAway = (row: HTMLElement) => {
+    hasFocus.mockReturnValue(false);
+    fireEvent.focusOut(row);
+  };
+  const windowBack = () => hasFocus.mockReturnValue(true);
+
+  it('clears the mark when focus moves on in the page', async () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
     await act(async () => {});
     fireEvent.focusOut(one);
     expect(has(one)).toBe(false);
+  });
+
+  it('keeps the mark across a window switch, after a shortcut too', async () => {
+    const [one] = renderRows();
+    pointerMove(one, 'mouse');
+    await act(async () => {});
+    fireEvent.keyDown(one, { key: 'c', metaKey: true });
+    windowAway(one);
+    windowBack();
     fireEvent.focusIn(one);
     expect(has(one)).toBe(true);
   });
 
-  it('marks nothing a key focuses after the window comes back', async () => {
+  it('forgets a kept mark when focus comes back elsewhere', async () => {
     const [one, two] = renderRows();
     pointerMove(one, 'mouse');
     await act(async () => {});
-    fireEvent.focusOut(one);
+    windowAway(one);
+    windowBack();
     // The window comes back with focus on the menu, not a row; a key then
     // moves focus to One.
     fireEvent.focusIn(two.parentElement!);
-    fireEvent.keyDown(document, { key: 'ArrowDown' });
+    expect(has(one)).toBe(false);
     fireEvent.focusIn(one);
     expect(has(one)).toBe(false);
   });
 
-  it('marks a row the mouse focused while the window was away', () => {
+  it('marks a row the mouse focused while the window was away', async () => {
     const [one, two] = renderRows();
     pointerMove(one, 'mouse');
-    fireEvent.focusOut(one);
-    // The focus event of a background window arrives when it comes back.
-    hasFocus.mockReturnValue(false);
+    await act(async () => {});
+    windowAway(one);
+    // A background window holds the focus event back until it comes back.
+    const focus = jest
+      .spyOn(HTMLElement.prototype, 'focus')
+      .mockImplementation(() => {});
     pointerMove(two, 'mouse');
+    focus.mockRestore();
+    await act(async () => {});
+    windowBack();
     fireEvent.focusIn(two);
     expect(has(two)).toBe(true);
+    expect(has(one)).toBe(false);
+  });
+
+  it('does not mark a row code or assistive technology focuses', async () => {
+    const [one, two] = renderRows();
+    pointerMove(one, 'mouse');
+    await act(async () => {});
+    act(() => two.focus());
+    expect(has(two)).toBe(false);
   });
 
   it('Shift with a navigation key leaves the mark', () => {
