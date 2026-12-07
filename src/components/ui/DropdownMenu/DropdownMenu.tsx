@@ -74,6 +74,8 @@ function withPointerFocus({
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === 'mouse') {
         const row = e.currentTarget;
+        // Already focused (by a key): no focus event follows, so mark it here.
+        if (document.activeElement === row) markPointerFocus(row, true);
         focusingRow = row;
         queueMicrotask(() => {
           if (focusingRow === row) focusingRow = null;
@@ -88,8 +90,11 @@ function withPointerFocus({
       onFocus?.(e);
     },
     onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) {
-        markPointerFocus(e.currentTarget, false);
+      const row = e.currentTarget;
+      // The window losing focus blurs the row too; it gets focus back with
+      // no mouse move when the window returns, so keep the mark then.
+      if (e.target === row && document.hasFocus()) {
+        markPointerFocus(row, false);
       }
       onBlur?.(e);
     },

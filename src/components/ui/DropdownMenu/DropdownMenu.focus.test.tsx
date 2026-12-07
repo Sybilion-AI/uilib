@@ -34,7 +34,13 @@ describe('DropdownMenu focus ring', () => {
       /outline: var\(--focus-outline-width, 2px\) solid/,
     );
     expect(rule?.[1]).toMatch(
-      /outline-offset: calc\(-1 \* var\(--focus-outline-width, 2px\)\)/,
+      /outline-offset: var\(--focus-outline-offset, 2px\)/,
+    );
+  });
+
+  it("insets the rows' ring through --focus-outline-offset", () => {
+    expect(css).toMatch(
+      /\.subTrigger\s*\{\s*--focus-outline-offset: calc\(-1 \* var\(--focus-outline-width, 2px\)\);/,
     );
   });
 
@@ -77,7 +83,10 @@ describe('DropdownMenu focus ring', () => {
     pointerMove(one, 'mouse');
     expect(document.activeElement).toBe(one);
     expect(has(one)).toBe(true);
+    // jsdom's document never has focus; a real page does while in use.
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
     fireEvent.blur(one);
+    hasFocus.mockRestore();
     expect(has(one)).toBe(false);
     expect(onPointerMove).toHaveBeenCalled();
     expect(onBlur).toHaveBeenCalled();
@@ -120,6 +129,24 @@ describe('DropdownMenu focus ring', () => {
     expect(has(one)).toBe(true);
     fireEvent.keyDown(one, { key: 'ArrowDown' });
     expect(has(one)).toBe(false);
+  });
+
+  it('marks a keyboard-focused row once the mouse moves onto it', async () => {
+    const [one] = renderRows();
+    act(() => one.focus());
+    expect(has(one)).toBe(false);
+    pointerMove(one, 'mouse');
+    expect(has(one)).toBe(true);
+  });
+
+  it('keeps the mark when the window blurs the row', () => {
+    const [one] = renderRows();
+    pointerMove(one, 'mouse');
+    // A window blur: the row blurs while the document has no focus.
+    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
+    fireEvent.blur(one);
+    hasFocus.mockRestore();
+    expect(has(one)).toBe(true);
   });
 
   it('marks a sub-menu trigger the same way', () => {
