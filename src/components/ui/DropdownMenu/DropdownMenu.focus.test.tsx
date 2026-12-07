@@ -91,14 +91,16 @@ describe('DropdownMenu focus ring', () => {
     return screen.getAllByRole('menuitem');
   };
 
-  // Each test starts as if the keyboard drove the menu last, in a page that
-  // has focus (jsdom's document never does).
+  // Each test runs in a page that has focus (jsdom's document never does),
+  // and ends with focus somewhere else, so no row is kept for the next one.
   let hasFocus: jest.SpyInstance;
   beforeEach(() => {
-    fireEvent.keyDown(document, { key: 'Tab' });
     hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
   });
-  afterEach(() => hasFocus.mockRestore());
+  afterEach(() => {
+    fireEvent.focusIn(document.body);
+    hasFocus.mockRestore();
+  });
 
   it('marks a row the mouse focused', () => {
     const onPointerMove = jest.fn();
@@ -131,10 +133,9 @@ describe('DropdownMenu focus ring', () => {
     expect(has(uno)).toBe(false);
   });
 
-  it('does not mark a row Shift with an arrow focuses', () => {
+  it('does not mark a row code focuses after a mouse focus', () => {
     const [one, two] = renderRows();
     pointerMove(one, 'mouse');
-    fireEvent.keyDown(document, { key: 'ArrowRight', shiftKey: true });
     act(() => two.focus());
     expect(has(two)).toBe(false);
   });
@@ -143,7 +144,6 @@ describe('DropdownMenu focus ring', () => {
     const [one, two] = renderRows({
       onPointerMove: (e: React.PointerEvent) => e.preventDefault(),
     });
-    fireEvent.keyDown(document, { key: 'ArrowDown' });
     act(() => two.focus());
     pointerMove(one, 'mouse');
     await act(async () => {});
@@ -157,7 +157,6 @@ describe('DropdownMenu focus ring', () => {
     const [one, two] = renderRows({
       onPointerMove: (e: React.PointerEvent) => e.preventDefault(),
     });
-    fireEvent.keyDown(document, { key: 'ArrowDown' });
     act(() => two.focus());
     hasFocus.mockReturnValue(false);
     fireEvent.focusOut(two);
@@ -168,9 +167,8 @@ describe('DropdownMenu focus ring', () => {
     expect(has(two)).toBe(false);
   });
 
-  it('does not mark a row a key on the trigger focuses', () => {
+  it('does not mark a row focused from code', () => {
     const [one] = renderRows();
-    fireEvent.keyDown(document, { key: 'Enter' });
     act(() => one.focus());
     expect(has(one)).toBe(false);
   });

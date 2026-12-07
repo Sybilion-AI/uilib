@@ -98,7 +98,8 @@ function markPointerFocus(row: HTMLElement, on: boolean) {
  * stylesheet draws no ring on such a row; its background marks it. Only a
  * focus that a mouse move caused sets the mark, so a row the keyboard,
  * assistive technology or code focuses has none, and a row the mouse only
- * crossed changes nothing. The mark goes when the row loses focus or a key
+ * crossed changes nothing. A row the keyboard focused hands over to the
+ * mouse once the mouse moves on it. The mark goes when the row loses focus or a key
  * the row acts on is pressed on it; a window switch keeps it. Radix moves
  * focus for a mouse only, so a pen or touch sets nothing. A DOM attribute,
  * not state: no re-render on pointer moves.
@@ -125,7 +126,10 @@ function withPointerFocus({
           // A handler can say this move is not a pointer focus (a consumer's
           // preventDefault, or Radix's move into a sub-menu).
           if (native.defaultPrevented) return;
-          if (away) awayRow = row;
+          // A browser that fired the focus event already has marked it.
+          if (away) {
+            if (!('pointerFocus' in row.dataset)) awayRow = row;
+          }
           // Already focused (by a key): no focus event follows, so mark it
           // here.
           else if (wasFocused && row.matches(':focus')) {
