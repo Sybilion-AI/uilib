@@ -38,10 +38,11 @@ describe('DropdownMenu focus ring', () => {
     );
   });
 
-  it("insets the rows' ring through --focus-outline-offset", () => {
+  it('insets the ring on the focused row only', () => {
     expect(css).toMatch(
-      /\.subTrigger\s*\{\s*--focus-outline-offset: calc\(-1 \* var\(--focus-outline-width, 2px\)\);/,
+      /\.subTrigger\[data-slot\]:focus-visible:not\(\[data-disabled\]\)\s*\{\s*--focus-outline-offset: calc\(-1 \* var\(--focus-outline-width, 2px\)\);/,
     );
+    expect(css).not.toMatch(/\.subTrigger\s*\{\s*--focus-outline-offset/);
   });
 
   it.each(ROWS)('%s hides the ring on a row the mouse focused', row => {
@@ -54,7 +55,10 @@ describe('DropdownMenu focus ring', () => {
 
   // jsdom has no PointerEvent, so give the event its pointerType by hand.
   const pointerMove = (el: Element, pointerType: string) => {
-    const e = new MouseEvent('pointermove', { bubbles: true });
+    const e = new MouseEvent('pointermove', {
+      bubbles: true,
+      cancelable: true,
+    });
     Object.defineProperty(e, 'pointerType', { value: pointerType });
     fireEvent(el, e);
   };
@@ -136,16 +140,37 @@ describe('DropdownMenu focus ring', () => {
     act(() => one.focus());
     expect(has(one)).toBe(false);
     pointerMove(one, 'mouse');
+    await act(async () => {});
     expect(has(one)).toBe(true);
   });
 
-  it('keeps the mark when the window blurs the row', () => {
+  it('leaves a keyboard-focused row alone when the move is prevented', async () => {
+    const [one] = renderRows({
+      onPointerMove: (e: React.PointerEvent) => e.preventDefault(),
+    });
+    act(() => one.focus());
+    pointerMove(one, 'mouse');
+    await act(async () => {});
+    expect(has(one)).toBe(false);
+  });
+
+  it('keeps the mark across a window switch', () => {
     const [one] = renderRows();
     pointerMove(one, 'mouse');
-    // A window blur: the row blurs while the document has no focus.
+    // The window blurs the row (the document has no focus), then gives the
+    // row focus back with no mouse move.
     const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
     fireEvent.blur(one);
     hasFocus.mockRestore();
+    fireEvent.focus(one);
+    expect(has(one)).toBe(true);
+  });
+
+  it('a lock or IME key leaves the mark', () => {
+    const [one] = renderRows();
+    pointerMove(one, 'mouse');
+    fireEvent.keyDown(one, { key: 'NumLock' });
+    fireEvent.keyDown(one, { key: 'Process' });
     expect(has(one)).toBe(true);
   });
 

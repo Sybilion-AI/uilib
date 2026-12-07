@@ -62,9 +62,9 @@
 .checkboxItem
 .radioItem
 .subTrigger
-  --focus-outline-offset calc(-1 * var(--focus-outline-width, 2px))
-
+  // Set on the focused row only: a control inside a row inherits nothing.
   &[data-slot]:focus-visible:not([data-disabled])
+    --focus-outline-offset calc(-1 * var(--focus-outline-width, 2px))
     focus-outline-style()
 
     &[data-pointer-focus]

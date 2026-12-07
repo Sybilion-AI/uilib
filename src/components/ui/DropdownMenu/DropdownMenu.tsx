@@ -36,16 +36,27 @@ type RowHandlers = {
 // later (a key, a click elsewhere) never sees it, and no detached row is kept.
 let focusingRow: HTMLElement | null = null;
 
-const MODIFIER_KEYS = new Set([
-  'Shift',
-  'Control',
-  'Alt',
-  'AltGraph',
-  'Meta',
-  'OS',
-  'Fn',
-  'CapsLock',
+// Keys the menu acts on: they move focus or act on the row, so the row is
+// the keyboard's from then on. Any other key (a modifier, a lock key, an IME
+// key) leaves the mark alone.
+const MENU_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+  ' ',
+  'Tab',
+  'Escape',
 ]);
+
+const isMenuKey = (e: React.KeyboardEvent) =>
+  !(e.metaKey || e.ctrlKey || e.altKey) &&
+  (MENU_KEYS.has(e.key) || e.key.length === 1);
 
 function markPointerFocus(row: HTMLElement, on: boolean) {
   if (on === 'pointerFocus' in row.dataset) return;
@@ -59,7 +70,7 @@ function markPointerFocus(row: HTMLElement, on: boolean) {
  * stylesheet draws no ring on such a row; its background marks it. Only a
  * focus that a mouse move itself caused sets the mark, so a row the mouse
  * only crossed, or one the keyboard reaches, has none. The mark goes when the
- * row blurs or a key (not a modifier or shortcut) is pressed on it. Radix
+ * row blurs or a key the menu acts on is pressed on it. Radix
  * moves focus for a mouse only, so a pen or touch sets nothing. A DOM
  * attribute, not state: no re-render on pointer moves.
  */
@@ -74,18 +85,26 @@ function withPointerFocus({
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.pointerType === 'mouse') {
         const row = e.currentTarget;
-        // Already focused (by a key): no focus event follows, so mark it here.
-        if (document.activeElement === row) markPointerFocus(row, true);
+        const native = e.nativeEvent;
+        const wasFocused = row.matches(':focus');
         focusingRow = row;
         queueMicrotask(() => {
           if (focusingRow === row) focusingRow = null;
+          // Already focused (by a key): no focus event follows, so mark it
+          // here, unless a handler said this move is not a pointer focus
+          // (a consumer's preventDefault, or Radix's move into a sub-menu).
+          if (wasFocused && !native.defaultPrevented && row.matches(':focus')) {
+            markPointerFocus(row, true);
+          }
         });
       }
       onPointerMove?.(e);
     },
     onFocus: (e: React.FocusEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) {
-        markPointerFocus(e.currentTarget, focusingRow === e.currentTarget);
+      // Only sets: a focus with no mouse move behind it (the keyboard's, or
+      // the window's coming back) keeps whatever blur and keys left.
+      if (e.target === e.currentTarget && focusingRow === e.currentTarget) {
+        markPointerFocus(e.currentTarget, true);
       }
       onFocus?.(e);
     },
@@ -93,16 +112,13 @@ function withPointerFocus({
       const row = e.currentTarget;
       // The window losing focus blurs the row too; it gets focus back with
       // no mouse move when the window returns, so keep the mark then.
-      if (e.target === row && document.hasFocus()) {
+      if (e.target === row && row.ownerDocument.hasFocus()) {
         markPointerFocus(row, false);
       }
       onBlur?.(e);
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
-      const shortcut = e.metaKey || e.ctrlKey || e.altKey;
-      if (!shortcut && !MODIFIER_KEYS.has(e.key)) {
-        markPointerFocus(e.currentTarget, false);
-      }
+      if (isMenuKey(e)) markPointerFocus(e.currentTarget, false);
       onKeyDown?.(e);
     },
   };
