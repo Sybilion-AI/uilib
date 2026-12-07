@@ -53,10 +53,10 @@
 // A keyboard-focused menu row draws the focus ring inside its edge: the
 // :focus background alone is too faint to see (WCAG 1.4.11), and a ring
 // outside the row would be clipped by the menu's rounded, scrolling box.
-// Radix also focuses the row under the pointer, which Chrome can count as
-// :focus-visible, so the ring is off while the panel's last input was the
-// pointer (`data-input`, set in DropdownMenu.tsx); the row's background marks
-// it then. base.css draws the ring with specificity (0,3,0); these beat it on
+// Radix also focuses the row under the mouse, which Chrome can count as
+// :focus-visible, so a row the mouse focused (`data-pointer-focus`, set in
+// DropdownMenu.tsx until the row loses focus) draws no ring; its background
+// marks it. base.css draws the ring with specificity (0,3,0); these beat it on
 // the row only, so a control inside a row keeps its own ring.
 .item
 .checkboxItem
@@ -66,7 +66,7 @@
     outline var(--focus-outline-width, 2px) solid var(--focus-outline-color, var(--ring))
     outline-offset calc(-1 * var(--focus-outline-width, 2px))
 
-    :global([data-input='pointer']) &
+    &[data-pointer-focus]
       outline-color transparent
 
 .label

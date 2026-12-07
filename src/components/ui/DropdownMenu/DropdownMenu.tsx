@@ -23,30 +23,31 @@ import type {
   DropdownMenuTriggerProps,
 } from './DropdownMenu.types';
 
-type InputHandlers = {
+type RowHandlers = {
   onPointerMove?: React.PointerEventHandler<HTMLDivElement>;
-  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  onBlur?: React.FocusEventHandler<HTMLDivElement>;
 };
 
 /**
- * Marks a menu panel with the last input that moved focus in it
- * (`data-input="pointer"` or `"keyboard"`). Radix focuses the row under the
- * pointer, and Chrome can count that as :focus-visible, so the stylesheet
- * draws a row's focus ring only while the panel is not pointer-driven. A
- * DOM attribute, not state: no re-render on every pointer move.
+ * Marks a row that the mouse focused (`data-pointer-focus`). Radix focuses the
+ * row under the mouse, and Chrome can count that as :focus-visible, so the
+ * stylesheet draws no ring on such a row; its background marks it. The mark
+ * goes when the row loses focus, so a row the keyboard reaches has none. Radix
+ * moves focus for a mouse only, so a pen or touch sets nothing. A DOM
+ * attribute, not state: no re-render on pointer moves.
  */
-function withInputModality({ onPointerMove, onKeyDown }: InputHandlers) {
+function withPointerFocus({ onPointerMove, onBlur }: RowHandlers) {
   return {
     onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
-      // A touch moves no focus between rows; a mouse or pen does.
-      if (e.pointerType !== 'touch') {
-        e.currentTarget.dataset.input = 'pointer';
-      }
       onPointerMove?.(e);
+      const row = e.currentTarget;
+      if (e.pointerType === 'mouse' && !('pointerFocus' in row.dataset)) {
+        row.dataset.pointerFocus = '';
+      }
     },
-    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
-      e.currentTarget.dataset.input = 'keyboard';
-      onKeyDown?.(e);
+    onBlur: (e: React.FocusEvent<HTMLDivElement>) => {
+      onBlur?.(e);
+      delete e.currentTarget.dataset.pointerFocus;
     },
   };
 }
@@ -75,8 +76,6 @@ function DropdownMenuContent({
   sideOffset = 4,
   collisionPadding = 8,
   elevation = 'sm',
-  onPointerMove,
-  onKeyDown,
   ...props
 }: DropdownMenuContentProps) {
   return (
@@ -87,7 +86,6 @@ function DropdownMenuContent({
         collisionPadding={collisionPadding}
         className={cn(S.content, S[`elevation-${elevation}`], className)}
         {...props}
-        {...withInputModality({ onPointerMove, onKeyDown })}
       />
     </DropdownMenuPrimitive.Portal>
   );
@@ -103,6 +101,8 @@ function DropdownMenuItem({
   className,
   inset,
   variant = 'default',
+  onPointerMove,
+  onBlur,
   ...props
 }: DropdownMenuItemProps) {
   return (
@@ -112,6 +112,7 @@ function DropdownMenuItem({
       data-variant={variant}
       className={cn(S.item, className)}
       {...props}
+      {...withPointerFocus({ onPointerMove, onBlur })}
     />
   );
 }
@@ -120,6 +121,8 @@ function DropdownMenuCheckboxItem({
   className,
   children,
   checked,
+  onPointerMove,
+  onBlur,
   ...props
 }: DropdownMenuCheckboxItemProps) {
   return (
@@ -128,6 +131,7 @@ function DropdownMenuCheckboxItem({
       className={cn(S.checkboxItem, className)}
       checked={checked}
       {...props}
+      {...withPointerFocus({ onPointerMove, onBlur })}
     >
       <span className={S.indicator}>
         <DropdownMenuPrimitive.ItemIndicator>
@@ -151,6 +155,8 @@ function DropdownMenuRadioGroup({ ...props }: DropdownMenuRadioGroupProps) {
 function DropdownMenuRadioItem({
   className,
   children,
+  onPointerMove,
+  onBlur,
   ...props
 }: DropdownMenuRadioItemProps) {
   return (
@@ -158,6 +164,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       className={cn(S.radioItem, className)}
       {...props}
+      {...withPointerFocus({ onPointerMove, onBlur })}
     >
       <span className={S.indicator}>
         <DropdownMenuPrimitive.ItemIndicator>
@@ -218,6 +225,8 @@ function DropdownMenuSubTrigger({
   className,
   inset,
   children,
+  onPointerMove,
+  onBlur,
   ...props
 }: DropdownMenuSubTriggerProps) {
   return (
@@ -226,6 +235,7 @@ function DropdownMenuSubTrigger({
       data-inset={inset}
       className={cn(S.subTrigger, className)}
       {...props}
+      {...withPointerFocus({ onPointerMove, onBlur })}
     >
       {children}
       <CaretRight size={16} className={S.subTriggerIcon} />
@@ -236,8 +246,6 @@ function DropdownMenuSubTrigger({
 function DropdownMenuSubContent({
   className,
   collisionPadding = 8,
-  onPointerMove,
-  onKeyDown,
   ...props
 }: DropdownMenuSubContentProps) {
   return (
@@ -246,7 +254,6 @@ function DropdownMenuSubContent({
       collisionPadding={collisionPadding}
       className={cn(S.subContent, className)}
       {...props}
-      {...withInputModality({ onPointerMove, onKeyDown })}
     />
   );
 }
