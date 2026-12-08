@@ -50,17 +50,26 @@
   &[data-state="closed"][data-side="top"]
     animation fade-out 0.1s ease-in, zoom-out 0.1s ease-in
 
-// Menu rows draw no focus ring: the :focus background marks the focused row,
-// and Radix focuses the row under the pointer, so a ring outside the row would
-// show on hover and be clipped by the menu's rounded, scrolling box. base.css
-// draws the ring with specificity (0,3,0); this beats it on the row only, so
-// a control inside a row keeps its own ring.
+// A keyboard-focused menu row draws the focus ring inside its edge: the
+// :focus background alone is too faint to see (WCAG 1.4.11), and a ring
+// outside the row would be clipped by the menu's rounded, scrolling box.
+// Radix also focuses the row under the mouse, which Chrome can count as
+// :focus-visible, so a row the mouse focused (`data-pointer-focus`, set in
+// DropdownMenu.tsx) draws no ring; its background marks it. base.css draws
+// the ring with specificity (0,3,0); these beat it on the row only, so a
+// control inside a row keeps its own ring.
 .item
 .checkboxItem
 .radioItem
 .subTrigger
+  // Set on the focused row only. Its children inherit it, but none of them
+  // can have focus while the row does, so no other ring moves inward.
   &[data-slot]:focus-visible:not([data-disabled])
-    outline-color transparent
+    --focus-outline-offset calc(-1 * var(--focus-outline-width, 2px))
+    focus-outline-style()
+
+    &[data-pointer-focus]
+      outline-color transparent
 
 .label
 .item
