@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.8.13](https://github.com/Sybilion-AI/uilib/compare/v1.8.12...v1.8.13) (2026-12-08)
+
+
+### Bug Fixes
+
+* **DropdownMenu:** keyboard focus ring on menu rows, none on hover (ENG-2730) ([#31](https://github.com/Sybilion-AI/uilib/issues/31)) ([c7b13b2](https://github.com/Sybilion-AI/uilib/commit/c7b13b2515560d929a1596da233f0918ff423d86)), closes [#26](https://github.com/Sybilion-AI/uilib/issues/26)
+
 ### [1.8.12](https://github.com/Sybilion-AI/uilib/compare/v1.8.11...v1.8.12) (2026-12-04)
 
 
