@@ -3,8 +3,10 @@ import { Resizer } from '#uilib/components/ui/Resizer';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+// Unkeyed on purpose: a Resizer's content is a prop, and unkeyed panes are saved by count.
 const panes = (n: number) =>
-  Array.from({ length: n }, (_, i) => <span key={i}>Pane {i + 1}</span>);
+  // eslint-disable-next-line react/jsx-key
+  Array.from({ length: n }, (_, i) => <span>Pane {i + 1}</span>);
 
 const paneOf = (text: string) =>
   screen.getByText(text).closest<HTMLElement>('[data-slot="resizer-pane"]')!;
@@ -188,6 +190,31 @@ describe('Resizer', () => {
     expect(grow('Pane 1')).toBe(600);
     rerender(<Resizer rememberKey="r" sizes={[100, 0]} content={panes(2)} />);
     expect(grow('Pane 1')).toBe(1000);
+  });
+
+  it('restores the saved split under StrictMode', () => {
+    window.localStorage.setItem('uilib:resizer:s:2', JSON.stringify([70, 30]));
+    render(
+      <React.StrictMode>
+        <Resizer rememberKey="s" content={panes(2)} />
+      </React.StrictMode>,
+    );
+    expect(grow('Pane 1')).toBe(700);
+  });
+
+  it('keeps one saved split per set of keyed panes', () => {
+    const { rerender } = render(
+      <Resizer rememberKey="l" content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>]} />,
+    );
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft', shiftKey: true });
+    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:l:k:nav k:chat')!)).toEqual([40, 60]);
+    rerender(<Resizer rememberKey="l" content={[<b key="chat">Chat</b>, <b key="side">Side</b>]} />);
+    expect(grow('Chat')).toBe(500);
+  });
+
+  it('skips false and null entries', () => {
+    render(<Resizer content={[<b key="a">A</b>, false, null]} />);
+    expect(screen.queryByRole('separator')).toBeNull();
   });
 
   it('moves the other way in a right-to-left row', () => {

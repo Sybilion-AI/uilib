@@ -39,24 +39,31 @@ const KEY_STEP_LARGE = 10;
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-/** One saved split per pane count, so showing a pane does not lose the other layout's. */
-const storageKey = (rememberKey: string, count: number) =>
-  `${LS_PREFIX}${rememberKey}:${count}`;
+/**
+ * One saved split per set of panes (their keys, or their count when they
+ * have none), so showing a pane does not lose the other layout's.
+ */
+const storageKey = (rememberKey: string, layout: string) =>
+  `${LS_PREFIX}${rememberKey}:${layout}`;
 
-function loadRemembered(rememberKey: string | undefined, kinds: Size[]) {
+function loadRemembered(
+  rememberKey: string | undefined,
+  layout: string,
+  kinds: Size[],
+) {
   if (!rememberKey || typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(storageKey(rememberKey, kinds.length));
+    const raw = window.localStorage.getItem(storageKey(rememberKey, layout));
     return raw ? deserializeSizes(JSON.parse(raw), kinds) : null;
   } catch {
     return null;
   }
 }
 
-function saveRemembered(rememberKey: string, sizes: Size[]) {
+function saveRemembered(rememberKey: string, layout: string, sizes: Size[]) {
   try {
     window.localStorage.setItem(
-      storageKey(rememberKey, sizes.length),
+      storageKey(rememberKey, layout),
       JSON.stringify(serializeSizes(sizes)),
     );
   } catch {
@@ -136,12 +143,20 @@ export function Resizer({
   const panesRef = useRef<(HTMLDivElement | null)[]>([]);
   const handlesRef = useRef<(HTMLDivElement | null)[]>([]);
   const stopDragRef = useRef<(() => void) | null>(null);
-  const count = content.length;
+  // false, null and undefined are no pane (`[nav, showSide && side]`).
+  const items = content.filter(
+    item => item !== null && item !== undefined && typeof item !== 'boolean',
+  );
+  const count = items.length;
   const sizesKey = (sizes ?? []).map(String).join(' ');
   const minKey = (minWidths ?? []).map(String).join(' ');
-  const paneKeys = content
-    .map((item, i) => (isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`))
-    .join(' ');
+  const paneKey = (item: unknown, i: number) =>
+    isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`;
+  const paneKeys = items.map(paneKey).join(' ');
+  // Keyed panes name their layout; unkeyed ones go by count.
+  const layoutKey = items.every(item => isValidElement(item) && item.key != null)
+    ? paneKeys
+    : String(count);
 
   // Sizes from the props go into the markup, so a server render is laid out
   // before the effects run; remembered sizes replace them on the client.
@@ -199,7 +214,12 @@ export function Resizer({
     handlesRef.current.forEach((el, i) => {
       if (!el || el.hasAttribute('aria-disabled')) return;
       const combined = (drawn[i] ?? 0) + (drawn[i + 1] ?? 0);
-      if (combined <= 0) return;
+      if (combined <= 0) {
+        el.setAttribute('aria-valuenow', '0');
+        el.setAttribute('aria-valuemin', '0');
+        el.setAttribute('aria-valuemax', '0');
+        return;
+      }
       const [minLeft, minRight] = pairMins(i, combined, total);
       const pct = (n: number) => String(Math.round((n / combined) * 100));
       el.setAttribute('aria-valuenow', pct(drawn[i] ?? 0));
@@ -209,8 +229,7 @@ export function Resizer({
   };
 
   /** Draws the chosen sizes, fitted to the container and the mins. */
-  const draw = () => {
-    const total = totalPx();
+  const draw = (total = totalPx()) => {
     const chosen = chosenRef.current;
     const drawn = layoutPx(chosen, total, autoPx(), minsPx(total));
     drawnRef.current = drawn;
@@ -234,20 +253,25 @@ export function Resizer({
   // New sizes from the props, a new key or pane count: start over from them.
   // The saved split is read when the key or the pane count changes; new
   // `sizes` for the same key and count apply as given.
-  const loadedRef = useRef<string | null>(null);
+  const loadedRef = useRef<{ key: string; initial: Size[] } | null>(null);
   useIsomorphicLayoutEffect(() => {
     // A drag of the old layout would save it under the new one.
     stopDragRef.current?.();
     panesRef.current.length = count;
     handlesRef.current.length = Math.max(count - 1, 0);
-    const loadKey = `${rememberKey ?? ''}:${count}`;
-    const remembered =
-      loadedRef.current === loadKey ? null : loadRemembered(rememberKey, initial);
-    loadedRef.current = loadKey;
-    chosenRef.current = remembered ?? initial;
+    // Without a saved split, a swapped pane keeps the split by position.
+    const loadKey = rememberKey ? `${rememberKey}:${layoutKey}` : `:${count}`;
+    const last = loadedRef.current;
+    if (last?.key !== loadKey) {
+      chosenRef.current = loadRemembered(rememberKey, layoutKey, initial) ?? initial;
+    } else if (last.initial !== initial) {
+      chosenRef.current = initial;
+    }
+    // Same key and same sizes (StrictMode runs effects twice): keep the split.
+    loadedRef.current = { key: loadKey, initial };
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, rememberKey]);
+  }, [initial, rememberKey, layoutKey]);
 
   // New mins or direction, a resized container or auto pane: fit the chosen
   // sizes again, so the person's split comes back when there is room.
@@ -272,7 +296,7 @@ export function Resizer({
   useEffect(() => () => stopDragRef.current?.(), []);
 
   const remember = () => {
-    if (rememberKey) saveRemembered(rememberKey, chosenRef.current);
+    if (rememberKey) saveRemembered(rememberKey, layoutKey, chosenRef.current);
   };
 
   const isFixed = (i: number) => chosenRef.current[i]?.kind === 'auto';
@@ -281,8 +305,12 @@ export function Resizer({
 
   /** Moves the boundary after pane `index` so the pane before it is `nextLeft` px. */
   /** Returns whether the boundary moved. */
-  const moveBoundary = (index: number, nextLeft: number, start: number[]) => {
-    const total = totalPx();
+  const moveBoundary = (
+    index: number,
+    nextLeft: number,
+    start: number[],
+    total = totalPx(),
+  ) => {
     const combined = start[index] + start[index + 1];
     if (!(combined > 0)) return false;
     const [minLeft, minRight] = pairMins(index, combined, total);
@@ -298,7 +326,7 @@ export function Resizer({
       start,
       total,
     );
-    draw();
+    draw(total);
     return true;
   };
 
@@ -337,18 +365,20 @@ export function Resizer({
         const pos = vertical ? ev.clientY : ev.clientX;
         // The container or a pane outside the pair resized mid-drag: carry on
         // from what is drawn now.
+        // One measure per move.
+        const total = totalPx();
         const outside = (d: number[]) =>
           d.reduce((acc, n, i) => acc + (i === index || i === index + 1 ? 0 : n), 0);
         if (
-          totalPx() !== startTotal ||
+          total !== startTotal ||
           Math.abs(outside(drawnRef.current) - outside(start)) > 0.5
         ) {
-          draw();
+          draw(total);
           start = drawnRef.current.slice();
           startPos = pos;
-          startTotal = totalPx();
+          startTotal = total;
         }
-        if (moveBoundary(index, start[index] + sign * (pos - startPos), start)) {
+        if (moveBoundary(index, start[index] + sign * (pos - startPos), start, total)) {
           // Truncated text stays cheap while a pane width changes on every move.
           if (!changed) beginPanelDrag();
           changed = true;
@@ -411,9 +441,9 @@ export function Resizer({
       className={cn(S.root, vertical && S.vertical, className)}
       data-slot="resizer"
     >
-      {content.map((item, i) => (
+      {items.map((item, i) => (
         // A pane keyed by its item's key keeps its state when an earlier pane is shown or hidden.
-        <Fragment key={isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`}>
+        <Fragment key={paneKey(item, i)}>
           <div
             ref={el => {
               panesRef.current[i] = el;
