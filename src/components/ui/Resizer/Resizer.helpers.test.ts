@@ -63,7 +63,10 @@ describe('initialSizes', () => {
 
   test('scales the % panes to 100', () => {
     expect(initialSizes(2, [30, 30])).toEqual([pct(50), pct(50)]);
-    expect(initialSizes(3, [60, 60])).toEqual([pct(50), pct(50), pct(0)]);
+    const [a, b, c] = initialSizes(3, [60, 60]);
+    expect(a).toEqual(b);
+    expect(c.kind === 'pct' && c.value).toBeGreaterThan(0);
+    expect([a, b, c].reduce((acc, s) => acc + (s.kind === 'pct' ? s.value : 0), 0)).toBeCloseTo(100);
   });
 
   test('with no % pane, the last px pane fills', () => {

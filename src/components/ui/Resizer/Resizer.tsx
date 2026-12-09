@@ -71,13 +71,13 @@ function saveRemembered(rememberKey: string, layout: string, sizes: Size[]) {
   }
 }
 
-/** CSS variables a pane is drawn with: `--size` for a px pane, `--grow` for a % pane. */
+/** CSS variables a pane is drawn with: `--resizer-size` for a px pane, `--resizer-grow` for a % pane. */
 function paneVars(size: Size, drawnPx?: number): CSSProperties {
   if (size.kind === 'px') {
-    return { '--size': `${round(drawnPx ?? size.value)}px` } as CSSProperties;
+    return { '--resizer-size': `${round(drawnPx ?? size.value)}px` } as CSSProperties;
   }
   if (size.kind === 'pct') {
-    return { '--grow': String(round(size.value)) } as CSSProperties;
+    return { '--resizer-grow': String(round(size.value)) } as CSSProperties;
   }
   return {};
 }
@@ -245,8 +245,8 @@ export function Resizer({
     panesRef.current.forEach((el, i) => {
       const size = chosen[i];
       if (!el || !size) return;
-      el.style.removeProperty('--size');
-      el.style.removeProperty('--grow');
+      el.style.removeProperty('--resizer-size');
+      el.style.removeProperty('--resizer-grow');
       // Before the container has a size the chosen values are drawn as given.
       const vars = paneVars(
         size.kind === 'pct' && total > 0
@@ -262,7 +262,7 @@ export function Resizer({
   // New sizes from the props, a new key or pane count: start over from them.
   // The saved split is read when the key or the pane count changes; new
   // `sizes` for the same key and count apply as given.
-  const loadedRef = useRef<{ key: string; initial: Size[] } | null>(null);
+  const loadedRef = useRef<{ key: string; initial: string } | null>(null);
   useIsomorphicLayoutEffect(() => {
     // A drag of the old layout would save it under the new one.
     stopDragRef.current?.();
@@ -271,14 +271,17 @@ export function Resizer({
     // Without a saved split, a swapped pane keeps the split by position.
     const loadKey = rememberKey ? `${rememberKey}:${layoutKey}` : `:${count}`;
     const last = loadedRef.current;
+    // By value: swapping one shown pane for another of the same kind gives
+    // a new array with the same sizes, which is no change of `sizes`.
+    const initialValue = JSON.stringify(serializeSizes(initial));
     if (last?.key !== loadKey) {
       chosenRef.current = loadRemembered(rememberKey, layoutKey, initial) ?? initial;
-    } else if (last.initial !== initial) {
+    } else if (last.initial !== initialValue) {
       // New `sizes` for the same layout apply as given.
       chosenRef.current = initial;
     }
     // Same key and same sizes (StrictMode runs effects twice): keep the split.
-    loadedRef.current = { key: loadKey, initial };
+    loadedRef.current = { key: loadKey, initial: initialValue };
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, rememberKey, layoutKey]);
@@ -390,8 +393,8 @@ export function Resizer({
           startPos = lastPos;
           startTotal = total;
         }
-        lastPos = pos;
         if (moveBoundary(index, start[index] + sign * (pos - startPos), start, total)) {
+          lastPos = pos;
           // Truncated text stays cheap while a pane width changes on every move.
           if (!changed) beginPanelDrag();
           changed = true;

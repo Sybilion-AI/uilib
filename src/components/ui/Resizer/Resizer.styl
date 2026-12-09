@@ -21,12 +21,12 @@
 .pane
   box-sizing border-box
   // A % pane shares the free space by its weight; px and auto panes keep their size.
-  flex var(--grow, 1) 1 0px
+  flex var(--resizer-grow, 1) 1 0px
   min-width 0
   min-height 0
 
   &[data-size="px"]
-    flex 0 0 var(--size)
+    flex 0 0 var(--resizer-size)
 
   &[data-size="auto"]
     flex 0 0 auto

@@ -1,9 +1,9 @@
-Resizer lays out panes side by side (or stacked with `vertical`) with a drag handle between each pair. Sizes are written to the panes as CSS variables while dragging, not React state, so dragging does not re-render the panes.
+Resizer lays out panes side by side (or stacked with `vertical`) with a drag handle between each pair. Sizes are written to the panes as CSS variables (`--resizer-grow`, `--resizer-size`) while dragging, not React state, so dragging does not re-render the panes.
 
 ## When to use
 
 - To let people share space between adjacent panels: a navigation column and the page, a conversation and its side panel.
-- When the split should persist between visits: pass `rememberKey`; the saved split wins over `sizes` on mount, a later change of `sizes` applies (one saved split per layout, named by its panes' kinds such as `px pct pct`, so showing or hiding a pane keeps each layout's own; use another key for two layouts of the same kinds).
+- When the split should persist between visits: pass `rememberKey`; the saved split wins over `sizes` on mount; a later change of `sizes` applies while the pane kinds stay the same, and a change of kinds loads that layout's saved split (one saved split per layout, named by its panes' kinds such as `px pct pct`, so showing or hiding a pane keeps each layout's own; use another key for two layouts of the same kinds).
 
 ## How to use
 

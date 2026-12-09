@@ -10,8 +10,8 @@ const panes = (n: number) =>
 
 const paneOf = (text: string) =>
   screen.getByText(text).closest<HTMLElement>('[data-slot="resizer-pane"]')!;
-const grow = (text: string) => Number(paneOf(text).style.getPropertyValue('--grow'));
-const size = (text: string) => paneOf(text).style.getPropertyValue('--size');
+const grow = (text: string) => Number(paneOf(text).style.getPropertyValue('--resizer-grow'));
+const size = (text: string) => paneOf(text).style.getPropertyValue('--resizer-size');
 
 // jsdom has no layout: the Resizer's root is 1000px wide.
 const ROOT_PX = 1000;
@@ -132,7 +132,7 @@ describe('Resizer', () => {
     expect(grow('Pane 1')).toBe(500);
     window.localStorage.setItem('uilib:resizer:u:px pct', JSON.stringify([60, 40]));
     render(<Resizer rememberKey="u" sizes={['300px']} content={panes(2).map((p, i) => <b key={i}>{`X${i}`}</b>)} />);
-    expect(paneOf('X0').style.getPropertyValue('--size')).toBe('300px');
+    expect(paneOf('X0').style.getPropertyValue('--resizer-size')).toBe('300px');
   });
 
   it('a key press at a limit saves nothing', () => {
@@ -213,6 +213,20 @@ describe('Resizer', () => {
     // A layout of other kinds has its own.
     rerender(<Resizer rememberKey="l" content={[<b key="nav">Nav</b>, <b key="chat-b">B</b>]} />);
     expect(grow('Nav')).toBe(500);
+  });
+
+  it('keeps the split when one shown pane is swapped for another', () => {
+    const view = (docs: boolean) => (
+      <Resizer
+        sizes={['240px', 60, 40, 40]}
+        content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>, docs && <b key="docs">Docs</b>, !docs && <b key="prev">Prev</b>]}
+      />
+    );
+    const { rerender } = render(view(true));
+    fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight', shiftKey: true });
+    expect(size('Nav')).toBe('340px');
+    rerender(view(false));
+    expect(size('Nav')).toBe('340px');
   });
 
   it('a hidden pane leaves the others their own sizes and mins', () => {

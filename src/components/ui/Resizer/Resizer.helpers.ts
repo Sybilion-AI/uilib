@@ -66,8 +66,10 @@ export function initialSizes(
   const missing = parsed.filter(s => s === null).length;
   const pctPanes = parsed.filter(s => s?.kind === 'pct').length;
   const rest = 100 - givenPct;
-  // Missing panes share what the given ones leave; nothing when they leave nothing.
-  const fill = pctPanes === 0 ? 100 / Math.max(missing, 1) : Math.max(rest, 0) / Math.max(missing, 1);
+  // Missing panes share what the given ones leave; when they leave nothing,
+  // an equal share each (then all % panes scale to 100), so none is drawn at 0.
+  const fill =
+    pctPanes > 0 && rest > 0 ? rest / Math.max(missing, 1) : 100 / Math.max(parsed.length, 1);
   const out = parsed.map((s): Size => s ?? { kind: 'pct', value: fill });
   // With no % pane nothing would fill the container: the last px pane does.
   if (!out.some(s => s.kind === 'pct')) {
