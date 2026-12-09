@@ -11,7 +11,7 @@ Resizer lays out panes side by side (or stacked with `vertical`) with a drag han
 - `sizes` gives each pane's starting size:
   - a number or `"40%"`: a share of the space left by the px and `auto` panes; missing ones share what the given ones leave (when they leave nothing, each missing pane gets an equal share and all scale to 100), and the % panes always total 100.
   - `"280px"`: the pane keeps that width when the container resizes (a sidebar). When space runs short, % panes give way before px panes. With no % pane, the last px pane fills the rest.
-  - `"auto"`: the pane takes its content's size and the handles beside it do not move.
+  - `"auto"`: the pane takes its content's size and the handles beside it do not move and draw no line (give the pane its own edge if it needs one).
 - `minWidths` keeps each pane at a minimum along the resize axis: a number or `"20%"` is percent of the container, `"200px"` is pixels. Other units are ignored. Both neighbours' mins hold while dragging; when the container grows again the chosen split comes back.
 - Give each pane element a `key` when panes come and go, so the others keep their state. A px pane that stays keeps the latest width the person gave it when another pane is shown or hidden, over that layout's older saved split.
 - Mins win over the chosen split. When a min holds a pane above its share, moving a handle beside it re-bases the other panes' shares on what is drawn, so that split may not come back exactly when the container grows again.

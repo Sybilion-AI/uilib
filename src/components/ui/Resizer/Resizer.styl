@@ -42,9 +42,13 @@
   user-select none
   outline none
 
+  // Beside an auto pane the handle is not a control: no line, the pane draws its own edge.
   &[aria-disabled]
     cursor default
     pointer-events none
+
+    &::after
+      display none
 
   &::before
     content ''
