@@ -1,2 +1,2 @@
 export { Resizer } from './Resizer';
-export type { ResizerProps, SizeValue } from './Resizer.types';
+export type { MinSize, PaneSize, ResizerProps } from './Resizer.types';

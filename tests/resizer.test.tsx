@@ -1,68 +1,228 @@
+import React from 'react';
 import { Resizer } from '#uilib/components/ui/Resizer';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+// Unkeyed on purpose: a Resizer's content is a prop, and unkeyed panes are saved by count.
 const panes = (n: number) =>
-  Array.from({ length: n }, (_, i) => <span key={i}>Pane {i + 1}</span>);
+  // eslint-disable-next-line react/jsx-key
+  Array.from({ length: n }, (_, i) => <span>Pane {i + 1}</span>);
 
-const widthOf = (text: string) =>
-  screen
-    .getByText(text)
-    .closest<HTMLElement>('[data-slot="resizer-pane"]')!
-    .style.getPropertyValue('--width');
+const paneOf = (text: string) =>
+  screen.getByText(text).closest<HTMLElement>('[data-slot="resizer-pane"]')!;
+const grow = (text: string) => Number(paneOf(text).style.getPropertyValue('--grow'));
+const size = (text: string) => paneOf(text).style.getPropertyValue('--size');
+
+// jsdom has no layout: the Resizer's root is 1000px wide.
+const ROOT_PX = 1000;
+let clientWidth: PropertyDescriptor | undefined;
+let clientHeight: PropertyDescriptor | undefined;
+
+beforeAll(() => {
+  // jsdom has no PointerEvent: a MouseEvent with a pointerId stands in.
+  if (!('PointerEvent' in window)) {
+    class PointerEventPolyfill extends MouseEvent {
+      pointerId: number;
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 0;
+      }
+    }
+    Object.defineProperty(window, 'PointerEvent', { configurable: true, value: PointerEventPolyfill });
+  }
+  clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+  clientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+  const get = function (this: HTMLElement) {
+    return this.dataset.slot === 'resizer' ? ROOT_PX : 0;
+  };
+  Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get });
+});
+
+afterAll(() => {
+  if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth);
+  if (clientHeight) Object.defineProperty(HTMLElement.prototype, 'clientHeight', clientHeight);
+});
+
+beforeEach(() => window.localStorage.clear());
 
 describe('Resizer', () => {
-  beforeEach(() => window.localStorage.clear());
-
   it('renders a handle between each pair of panes', () => {
     render(<Resizer content={panes(3)} />);
     expect(screen.getAllByRole('separator')).toHaveLength(2);
-    expect(widthOf('Pane 1')).toBe('33.3333%');
+    expect(grow('Pane 1')).toBeCloseTo(ROOT_PX / 3);
   });
 
-  it('starts from the given sizes', () => {
+  it('starts from the given sizes and reports them on the handle', () => {
     render(<Resizer sizes={[20, 80]} content={panes(2)} />);
-    expect(widthOf('Pane 1')).toBe('20%');
-    expect(widthOf('Pane 2')).toBe('80%');
-    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '20');
+    expect(grow('Pane 1')).toBe(200);
+    expect(grow('Pane 2')).toBe(800);
+    const handle = screen.getByRole('separator');
+    expect(handle).toHaveAttribute('aria-valuenow', '20');
+    expect(handle).toHaveAttribute('aria-valuemin', '0');
+    expect(handle).toHaveAttribute('aria-valuemax', '100');
   });
 
   it('moves the boundary with the arrow keys and keeps the pair total', () => {
     render(<Resizer sizes={[40, 60]} content={panes(2)} />);
     const handle = screen.getByRole('separator');
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
-    expect(widthOf('Pane 1')).toBe('41%');
-    expect(widthOf('Pane 2')).toBe('59%');
+    expect(grow('Pane 1')).toBe(410);
+    expect(grow('Pane 2')).toBe(590);
     fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true });
-    expect(widthOf('Pane 1')).toBe('31%');
+    expect(grow('Pane 1')).toBe(310);
     expect(handle).toHaveAttribute('aria-valuenow', '31');
   });
 
-  it('stops at a pane min', () => {
-    render(<Resizer sizes={[40, 60]} minWidths={[30, 25]} content={panes(2)} />);
+  it('stops at the mins and reports them as the limits', () => {
+    render(<Resizer sizes={[40, 60]} minWidths={[30, '250px']} content={panes(2)} />);
     const handle = screen.getByRole('separator');
+    expect(handle).toHaveAttribute('aria-valuemin', '30');
+    expect(handle).toHaveAttribute('aria-valuemax', '75');
     fireEvent.keyDown(handle, { key: 'Home' });
-    expect(widthOf('Pane 1')).toBe('30%');
+    expect(grow('Pane 1')).toBe(300);
     fireEvent.keyDown(handle, { key: 'End' });
-    expect(widthOf('Pane 1')).toBe('75%');
+    expect(grow('Pane 1')).toBe(750);
+  });
+
+  it('keeps a px pane in px', () => {
+    render(<Resizer sizes={['240px']} minWidths={['200px']} content={panes(2)} />);
+    expect(size('Pane 1')).toBe('240px');
+    expect(paneOf('Pane 1')).toHaveAttribute('data-size', 'px');
+    const handle = screen.getByRole('separator');
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(size('Pane 1')).toBe('250px');
+    fireEvent.keyDown(handle, { key: 'Home' });
+    expect(size('Pane 1')).toBe('200px');
+  });
+
+  it('does not move a handle next to an auto pane', () => {
+    render(<Resizer sizes={['auto']} content={panes(2)} />);
+    const handle = screen.getByRole('separator');
+    expect(handle).toHaveAttribute('aria-disabled', 'true');
+    expect(handle).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    expect(paneOf('Pane 1')).toHaveAttribute('data-size', 'auto');
+    expect(size('Pane 1')).toBe('');
+  });
+
+  it('keeps the chosen split when the mins change', () => {
+    const { rerender } = render(<Resizer sizes={[50, 50]} content={panes(2)} />);
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    expect(grow('Pane 1')).toBe(600);
+    rerender(<Resizer sizes={[50, 50]} minWidths={['100px']} content={panes(2)} />);
+    expect(grow('Pane 1')).toBe(600);
   });
 
   it('remembers sizes under its key and restores them', () => {
     const { unmount } = render(
-      <Resizer rememberKey="t" sizes={[50, 50]} content={panes(2)} />,
+      <Resizer rememberKey="t" sizes={['300px', 100]} content={panes(2)} />,
     );
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
-    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:t')!)).toEqual([51, 49]);
+    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:t:2')!)).toEqual(['310px', 100]);
     unmount();
 
-    render(<Resizer rememberKey="t" sizes={[50, 50]} content={panes(2)} />);
-    expect(widthOf('Pane 1')).toBe('51%');
+    render(<Resizer rememberKey="t" sizes={['300px', 100]} content={panes(2)} />);
+    expect(size('Pane 1')).toBe('310px');
   });
 
-  it('ignores remembered sizes for a different pane count', () => {
-    window.localStorage.setItem('uilib:resizer:t', JSON.stringify([10, 20, 70]));
+  it('ignores remembered sizes of another shape', () => {
+    window.localStorage.setItem('uilib:resizer:t:2', JSON.stringify(['20px', 80]));
     render(<Resizer rememberKey="t" content={panes(2)} />);
-    expect(widthOf('Pane 1')).toBe('50%');
+    expect(grow('Pane 1')).toBe(500);
+    window.localStorage.setItem('uilib:resizer:u:2', JSON.stringify([60, 40]));
+    render(<Resizer rememberKey="u" sizes={['300px']} content={panes(2).map((p, i) => <b key={i}>{`X${i}`}</b>)} />);
+    expect(paneOf('X0').style.getPropertyValue('--size')).toBe('300px');
+  });
+
+  it('a key press at a limit saves nothing', () => {
+    render(<Resizer rememberKey="k" sizes={[30, 70]} minWidths={[30]} content={panes(2)} />);
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft' });
+    expect(window.localStorage.getItem('uilib:resizer:k:2')).toBeNull();
+  });
+
+  it('a drag back to where it started draws there again', () => {
+    render(<Resizer rememberKey="d" sizes={[50, 50]} content={panes(2)} />);
+    const handle = screen.getByRole('separator');
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500 });
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 700 });
+    expect(grow('Pane 1')).toBe(700);
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 500 });
+    expect(grow('Pane 1')).toBe(500);
+    fireEvent.pointerUp(document, { pointerId: 1 });
+  });
+
+  it('a drag that moves nothing saves nothing', () => {
+    render(<Resizer rememberKey="n" sizes={[30, 70]} minWidths={[30]} content={panes(2)} />);
+    const handle = screen.getByRole('separator');
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 300 });
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 100 });
+    fireEvent.pointerUp(document, { pointerId: 1 });
+    expect(window.localStorage.getItem('uilib:resizer:n:2')).toBeNull();
+  });
+
+  it('keeps a pane mounted when an earlier pane is hidden', () => {
+    let mounts = 0;
+    function Counter() {
+      const [n] = React.useState(() => ++mounts);
+      return <span>Chat {n}</span>;
+    }
+    const { rerender } = render(
+      <Resizer content={[<b key="nav">Nav</b>, <Counter key="chat" />]} />,
+    );
+    rerender(<Resizer content={[<Counter key="chat" />]} />);
+    expect(screen.getByText('Chat 1')).toBeInTheDocument();
+  });
+
+  it('draws a swapped-in pane at the split, not the props size', () => {
+    const { rerender } = render(
+      <Resizer sizes={[50, 50]} content={[<b key="a">A</b>, <b key="b">B</b>]} />,
+    );
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    rerender(<Resizer sizes={[50, 50]} content={[<b key="a">A</b>, <b key="c">C</b>]} />);
+    expect(grow('A')).toBe(600);
+    expect(grow('C')).toBe(400);
+  });
+
+  it('applies new sizes for the same key and count', () => {
+    window.localStorage.setItem('uilib:resizer:r:2', JSON.stringify([60, 40]));
+    const { rerender } = render(<Resizer rememberKey="r" sizes={[70, 30]} content={panes(2)} />);
+    expect(grow('Pane 1')).toBe(600);
+    rerender(<Resizer rememberKey="r" sizes={[100, 0]} content={panes(2)} />);
+    expect(grow('Pane 1')).toBe(1000);
+  });
+
+  it('restores the saved split under StrictMode', () => {
+    window.localStorage.setItem('uilib:resizer:s:2', JSON.stringify([70, 30]));
+    render(
+      <React.StrictMode>
+        <Resizer rememberKey="s" content={panes(2)} />
+      </React.StrictMode>,
+    );
+    expect(grow('Pane 1')).toBe(700);
+  });
+
+  it('keeps one saved split per set of keyed panes', () => {
+    const { rerender } = render(
+      <Resizer rememberKey="l" content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>]} />,
+    );
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft', shiftKey: true });
+    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:l:k:nav k:chat')!)).toEqual([40, 60]);
+    rerender(<Resizer rememberKey="l" content={[<b key="chat">Chat</b>, <b key="side">Side</b>]} />);
+    expect(grow('Chat')).toBe(500);
+  });
+
+  it('skips false and null entries', () => {
+    render(<Resizer content={[<b key="a">A</b>, false, null]} />);
+    expect(screen.queryByRole('separator')).toBeNull();
+  });
+
+  it('moves the other way in a right-to-left row', () => {
+    const { container } = render(<Resizer sizes={[50, 50]} content={panes(2)} />);
+    // jsdom does not inherit `direction`: set it on the root itself.
+    container.querySelector<HTMLElement>('[data-slot="resizer"]')!.style.direction = 'rtl';
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
+    expect(grow('Pane 1')).toBe(490);
   });
 
   it('uses the vertical keys in a column', () => {
@@ -70,8 +230,26 @@ describe('Resizer', () => {
     const handle = screen.getByRole('separator');
     expect(handle).toHaveAttribute('aria-orientation', 'horizontal');
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
-    expect(widthOf('Pane 1')).toBe('50%');
+    expect(grow('Pane 1')).toBe(500);
     fireEvent.keyDown(handle, { key: 'ArrowDown' });
-    expect(widthOf('Pane 1')).toBe('51%');
+    expect(grow('Pane 1')).toBe(510);
+  });
+
+  it('a drag follows only the pointer that started it', () => {
+    render(<Resizer sizes={[50, 50]} content={panes(2)} />);
+    const handle = screen.getByRole('separator');
+    document.body.style.userSelect = 'text';
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500 });
+    expect(document.body.style.userSelect).toBe('none');
+    fireEvent.pointerMove(document, { pointerId: 2, clientX: 900 });
+    expect(grow('Pane 1')).toBe(500);
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 600 });
+    expect(grow('Pane 1')).toBe(600);
+    fireEvent.pointerUp(document, { pointerId: 2 });
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 650 });
+    expect(grow('Pane 1')).toBe(650);
+    fireEvent.pointerUp(document, { pointerId: 1 });
+    expect(document.body.style.userSelect).toBe('text');
+    document.body.style.userSelect = '';
   });
 });
