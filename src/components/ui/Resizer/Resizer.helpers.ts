@@ -5,7 +5,15 @@ export type Size =
   | { kind: 'px'; value: number }
   | { kind: 'auto' };
 
-const NUMBER_UNIT = /^(-?\d+(?:\.\d+)?|-?\.\d+)\s*(px|%)?$/;
+/** A number followed by an optional `px` or `%` (any form `Number` reads: `1e3px`, `.5%`). */
+function numberUnit(value: string): { n: number; unit: 'px' | '%' | '' } | null {
+  const v = value.trim().toLowerCase();
+  const unit = v.endsWith('px') ? 'px' : v.endsWith('%') ? '%' : '';
+  const body = v.slice(0, v.length - unit.length).trim();
+  if (!body) return null;
+  const n = Number(body);
+  return Number.isFinite(n) ? { n, unit } : null;
+}
 
 /** A min size in % or px; anything else (other units, zero, negative) is no min. */
 export function parseMin(
@@ -15,11 +23,9 @@ export function parseMin(
   if (typeof value === 'number') {
     return Number.isFinite(value) && value > 0 ? { kind: 'pct', value } : null;
   }
-  const m = NUMBER_UNIT.exec(String(value).trim().toLowerCase());
-  if (!m) return null;
-  const n = parseFloat(m[1]);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  return { kind: m[2] === 'px' ? 'px' : 'pct', value: n };
+  const m = numberUnit(String(value));
+  if (!m || m.n <= 0) return null;
+  return { kind: m.unit === 'px' ? 'px' : 'pct', value: m.n };
 }
 
 /** A min in px against the container's size. */
@@ -36,8 +42,8 @@ export function parseSize(value: PaneSize | undefined): Size | null {
   if (parsed) return parsed;
   // A pane dragged to nothing is a size too (parseMin treats 0 as no min).
   if (value === 0) return { kind: 'pct', value: 0 };
-  const m = typeof value === 'string' ? NUMBER_UNIT.exec(value.trim().toLowerCase()) : null;
-  if (m && parseFloat(m[1]) === 0) return { kind: m[2] === 'px' ? 'px' : 'pct', value: 0 };
+  const m = typeof value === 'string' ? numberUnit(value) : null;
+  if (m && m.n === 0) return { kind: m.unit === 'px' ? 'px' : 'pct', value: 0 };
   return null;
 }
 

@@ -370,6 +370,32 @@ describe('Resizer', () => {
     expect(size('Nav')).toBe(widened);
   });
 
+  it('a new px size given while the pane is hidden applies when it shows', () => {
+    const view = (side: boolean, wide: boolean) => (
+      <Resizer
+        sizes={[undefined, 100, wide ? '600px' : '320px']}
+        content={[<b key="m">Main</b>, false, side && <b key="s">Side</b>]}
+      />
+    );
+    const { rerender } = render(view(true, false));
+    expect(size('Side')).toBe('320px');
+    rerender(view(false, false));
+    rerender(view(false, true));
+    rerender(view(true, true));
+    expect(size('Side')).toBe('600px');
+  });
+
+  it('panes with the same key still render each', () => {
+    render(<Resizer content={[<b key="p">One</b>, <b key="p">Two</b>]} />);
+    expect(screen.getByText('One')).toBeInTheDocument();
+    expect(screen.getByText('Two')).toBeInTheDocument();
+  });
+
+  it('a hidden container keeps the handle values from the markup', () => {
+    render(<Resizer sizes={[30, 70]} content={panes(2)} />);
+    expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '30');
+  });
+
   it('a hidden pane leaves the others their own sizes and mins', () => {
     render(
       <Resizer

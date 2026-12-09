@@ -189,8 +189,17 @@ export function Resizer({
   const origKey = origIndex.join(' ');
   const count = items.length;
   const minKey = (minWidths ?? []).map(String).join(' ');
+  // A repeated key falls back to the position, so siblings stay unique.
+  const keyCounts = new Map<string, number>();
+  items.forEach(item => {
+    if (isValidElement(item) && item.key != null) {
+      keyCounts.set(String(item.key), (keyCounts.get(String(item.key)) ?? 0) + 1);
+    }
+  });
   const paneKey = (item: unknown, i: number) =>
-    isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`;
+    isValidElement(item) && item.key != null && keyCounts.get(String(item.key)) === 1
+      ? `k:${item.key}`
+      : `i:${i}`;
   const paneKeys = items.map(paneKey).join(' ');
 
   // Sizes from the props go into the markup, so a server render is laid out
@@ -256,6 +265,8 @@ export function Resizer({
 
   /** Each handle reports where it sits in its pair, and the pair's limits, in %. */
   const syncHandles = (total: number) => {
+    // Not laid out yet (hidden): keep the values from the markup.
+    if (total <= 0) return;
     const drawn = drawnRef.current;
     handlesRef.current.forEach((el, i) => {
       if (!el || el.hasAttribute('aria-disabled')) return;
@@ -340,9 +351,15 @@ export function Resizer({
     if (last?.key !== loadKey) {
       // The latest width the person gave a px pane wins over a layout's
       // older save, so a sidebar keeps its width as panels open and close.
-      chosenRef.current = withKeptPx(
-        loadRemembered(storeKey, layoutKey, initial) ?? initial,
-      );
+      const loaded = loadRemembered(storeKey, layoutKey, initial);
+      // A saved px width is the person's: kept for later layouts too,
+      // unless a newer one is kept already.
+      loaded?.forEach((size, i) => {
+        if (size.kind === 'px' && !pxByOrigRef.current.has(origIndex[i])) {
+          pxByOrigRef.current.set(origIndex[i], size.value);
+        }
+      });
+      chosenRef.current = withKeptPx(loaded ?? initial);
     } else if (sizesChanged) {
       // Same layout, new sizes: they apply as given (and are saved); a px
       // pane whose own size did not change keeps the person's width.
@@ -357,10 +374,6 @@ export function Resizer({
     // Otherwise (a swap of panes of the same kinds, or StrictMode's second
     // run) the split stays as it is.
     loadedRef.current = { key: loadKey, storeKey, vertical, sizes: sizes?.slice(), origIndex };
-    // What is shown now is what a later layout keeps (a saved width included).
-    chosenRef.current.forEach((size, i) => {
-      if (size.kind === 'px') pxByOrigRef.current.set(origIndex[i], size.value);
-    });
     if (sizesChanged) remember();
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
