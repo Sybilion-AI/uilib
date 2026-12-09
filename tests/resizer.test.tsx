@@ -300,6 +300,47 @@ describe('Resizer', () => {
     expect(grow('A')).toBe(600);
   });
 
+  it('the latest px width survives a reload in either layout', () => {
+    const view = (side: boolean) => (
+      <Resizer
+        rememberKey="w"
+        sizes={['200px', 60, 40]}
+        content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>, side && <b key="side">Side</b>]}
+      />
+    );
+    const first = render(view(false));
+    fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight', shiftKey: true });
+    const widened = size('Nav');
+    first.rerender(view(true));
+    first.unmount();
+    // Reload with the side pane shown, then hide it.
+    const second = render(view(true));
+    expect(size('Nav')).toBe(widened);
+    second.rerender(view(false));
+    expect(size('Nav')).toBe(widened);
+  });
+
+  it('new sizes from the props are saved', () => {
+    const view = (sizes: number[], c: boolean) => (
+      <Resizer rememberKey="q" sizes={sizes} content={[<b key="a">A</b>, <b key="b">B</b>, c && <b key="c">C</b>]} />
+    );
+    const { rerender } = render(view([50, 50, 50], false));
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    rerender(view([20, 80, 50], false));
+    expect(grow('A')).toBe(200);
+    rerender(view([20, 80, 50], true));
+    rerender(view([20, 80, 50], false));
+    expect(grow('A')).toBe(200);
+  });
+
+  it('a column keeps its own saved split', () => {
+    const { unmount } = render(<Resizer rememberKey="o" sizes={['300px']} content={panes(2)} />);
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
+    unmount();
+    render(<Resizer vertical rememberKey="o" sizes={['300px']} content={panes(2)} />);
+    expect(size('Pane 1')).toBe('300px');
+  });
+
   it('a hidden pane leaves the others their own sizes and mins', () => {
     render(
       <Resizer

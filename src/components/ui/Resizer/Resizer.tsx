@@ -60,15 +60,48 @@ function loadRemembered(
   }
 }
 
-function saveRemembered(rememberKey: string, layout: string, sizes: Size[]) {
+function saveRemembered(
+  rememberKey: string,
+  layout: string,
+  sizes: Size[],
+  pxByOrig: Map<number, number>,
+) {
   try {
     window.localStorage.setItem(
       storageKey(rememberKey, layout),
       JSON.stringify(serializeSizes(sizes)),
     );
+    window.localStorage.setItem(
+      storageKey(rememberKey, 'px'),
+      JSON.stringify(Object.fromEntries(pxByOrig)),
+    );
   } catch {
     // Storage full or blocked: the sizes still apply for this page view.
   }
+}
+
+/**
+ * The latest px width of each px pane, by its index in `content`, saved
+ * once for every layout, so a sidebar keeps its width as panels come and go.
+ */
+function loadRememberedPx(rememberKey: string | undefined) {
+  const out = new Map<number, number>();
+  if (!rememberKey || typeof window === 'undefined') return out;
+  try {
+    const raw = window.localStorage.getItem(storageKey(rememberKey, 'px'));
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') {
+      Object.entries(parsed as Record<string, unknown>).forEach(([k, v]) => {
+        const i = Number(k);
+        if (Number.isInteger(i) && typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+          out.set(i, v);
+        }
+      });
+    }
+  } catch {
+    // Unreadable: no kept widths.
+  }
+  return out;
 }
 
 /** CSS variables a pane is drawn with: `--resizer-size` for a px pane, `--resizer-grow` for a % pane. */
@@ -172,6 +205,8 @@ export function Resizer({
   // A layout is named by its panes' kinds (`px pct pct`), not their keys, so
   // a pane keyed by an id (one chat, then another) keeps the same saved split.
   const layoutKey = initial.map(s => s.kind).join(' ');
+  // A column keeps its own saved splits: px there are heights.
+  const storeKey = rememberKey ? (vertical ? `${rememberKey}:v` : rememberKey) : undefined;
 
   /** The sizes the person chose (or the props gave); drawn sizes are these fitted to the mins. */
   const chosenRef = useRef<Size[]>(initial);
@@ -276,8 +311,12 @@ export function Resizer({
     panesRef.current.length = count;
     handlesRef.current.length = Math.max(count - 1, 0);
     // Without a saved split, a swapped pane keeps the split by position.
-    const loadKey = rememberKey ? `${rememberKey}:${layoutKey}` : `:${count}`;
+    const loadKey = storeKey ? `${storeKey}:${layoutKey}` : `:${count}`;
     const last = loadedRef.current;
+    // First load (or a new key): the kept widths come from storage.
+    if (!last || !last.key.startsWith(`${storeKey ?? ''}:`)) {
+      pxByOrigRef.current = loadRememberedPx(storeKey);
+    }
     const rawSizes = (sizes ?? []).map(String);
     // New `sizes` from the props (by value, for panes shown before and now)
     // start over from them; a pane appearing or a hidden pane's entry is no change.
@@ -296,10 +335,10 @@ export function Resizer({
       // The latest width the person gave a px pane wins over a layout's
       // older save, so a sidebar keeps its width as panels open and close.
       chosenRef.current = withKeptPx(
-        loadRemembered(rememberKey, layoutKey, initial) ?? initial,
+        loadRemembered(storeKey, layoutKey, initial) ?? initial,
       );
     } else if (sizesChanged) {
-      // Same layout, new sizes: they apply as given.
+      // Same layout, new sizes: they apply as given, and are what is saved.
       chosenRef.current = initial;
     } else if (
       chosenRef.current.length !== initial.length ||
@@ -315,9 +354,10 @@ export function Resizer({
     chosenRef.current.forEach((size, i) => {
       if (size.kind === 'px') pxByOrigRef.current.set(origIndex[i], size.value);
     });
+    if (sizesChanged) remember();
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, rememberKey, layoutKey]);
+  }, [initial, storeKey, layoutKey]);
 
   // New mins or direction, a resized container or auto pane: fit the chosen
   // sizes again, so the person's split comes back when there is room.
@@ -344,9 +384,11 @@ export function Resizer({
   // A drag still running when the component unmounts.
   useEffect(() => () => stopDragRef.current?.(), []);
 
-  const remember = () => {
-    if (rememberKey) saveRemembered(rememberKey, layoutKey, chosenRef.current);
-  };
+  function remember() {
+    if (storeKey) {
+      saveRemembered(storeKey, layoutKey, chosenRef.current, pxByOrigRef.current);
+    }
+  }
 
   const isFixed = (i: number) => chosenRef.current[i]?.kind === 'auto';
   const handleDisabled = (i: number) =>
