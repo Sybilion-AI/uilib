@@ -351,6 +351,12 @@ export const DOC_REGISTRY: DocEntry[] = [
     load: () => import('./pages/FoldablePage'),
   },
   {
+    slug: 'resizer',
+    title: 'Resizer',
+    section: 'Layout',
+    load: () => import('./pages/ResizerPage'),
+  },
+  {
     slug: 'form',
     title: 'Form',
     section: 'Forms',
