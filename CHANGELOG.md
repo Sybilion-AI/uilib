@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.9.1](https://github.com/Sybilion-AI/uilib/compare/v1.9.0...v1.9.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **Resizer:** hit area leans into the following pane, off the scrollbar before it (ENG-2494) ([#34](https://github.com/Sybilion-AI/uilib/issues/34)) ([8b35b89](https://github.com/Sybilion-AI/uilib/commit/8b35b8936d3b6a06fc821149bb55b6bbaa8a1edb))
+
 ## [1.9.0](https://github.com/Sybilion-AI/uilib/compare/v1.8.13...v1.9.0) (2026-12-09)
 
 
