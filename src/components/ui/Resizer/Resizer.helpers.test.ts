@@ -33,6 +33,7 @@ describe('parseMin', () => {
     expect(parseMin('30vw' as '30px')).toBeNull();
     expect(parseMin('1e2px')).toEqual({ kind: 'px', value: 100 });
     expect(parseMin('px' as '0px')).toBeNull();
+    expect(parseMin('0x10px' as '16px')).toBeNull();
   });
 });
 

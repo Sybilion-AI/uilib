@@ -5,12 +5,14 @@ export type Size =
   | { kind: 'px'; value: number }
   | { kind: 'auto' };
 
-/** A number followed by an optional `px` or `%` (any form `Number` reads: `1e3px`, `.5%`). */
+const CSS_NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/;
+
+/** A CSS number (`240`, `.5`, `1e3`) followed by an optional `px` or `%`. */
 function numberUnit(value: string): { n: number; unit: 'px' | '%' | '' } | null {
   const v = value.trim().toLowerCase();
   const unit = v.endsWith('px') ? 'px' : v.endsWith('%') ? '%' : '';
   const body = v.slice(0, v.length - unit.length).trim();
-  if (!body) return null;
+  if (!CSS_NUMBER.test(body)) return null;
   const n = Number(body);
   return Number.isFinite(n) ? { n, unit } : null;
 }

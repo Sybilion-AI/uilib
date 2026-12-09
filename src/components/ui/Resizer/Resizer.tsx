@@ -199,7 +199,7 @@ export function Resizer({
   const paneKey = (item: unknown, i: number) =>
     isValidElement(item) && item.key != null && keyCounts.get(String(item.key)) === 1
       ? `k:${item.key}`
-      : `i:${i}`;
+      : `o:${origIndex[i]}`;
   const paneKeys = items.map(paneKey).join(' ');
 
   // Sizes from the props go into the markup, so a server render is laid out
@@ -355,7 +355,11 @@ export function Resizer({
       // A saved px width is the person's: kept for later layouts too,
       // unless a newer one is kept already.
       loaded?.forEach((size, i) => {
-        if (size.kind === 'px' && !pxByOrigRef.current.has(origIndex[i])) {
+        if (
+          size.kind === 'px' &&
+          !changedPanes.includes(origIndex[i]) &&
+          !pxByOrigRef.current.has(origIndex[i])
+        ) {
           pxByOrigRef.current.set(origIndex[i], size.value);
         }
       });
