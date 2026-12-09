@@ -136,7 +136,7 @@
 
   /* one height scale and one corner scale for every control: Button, Input,
      Select, Toggle (ENG-2766). `round` still makes a pill. */
-  --radius-control-sm: 12px;
+  --radius-control-sm: 6px;
   --radius-control-md: 16px;
   --radius-control-lg: 20px;
   --control-text-xs: 12px;

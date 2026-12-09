@@ -36,14 +36,14 @@ describe('control sizes', () => {
     expect(token('--control-h-sm')).toBe('32px');
     expect(token('--control-h-md')).toBe('40px');
     expect(token('--control-h-lg')).toBe('48px');
-    expect(token('--radius-control-sm')).toBe('12px');
+    expect(token('--radius-control-sm')).toBe('6px');
     expect(token('--radius-control-md')).toBe('16px');
     expect(token('--radius-control-lg')).toBe('20px');
     expect(token('--radius-button')).toBe('var(--radius-control-md)');
   });
 
   const H = { xs: '28px', sm: '32px', md: '40px', lg: '48px' } as const;
-  const R = { xs: '12px', sm: '12px', md: '16px', lg: '20px' } as const;
+  const R = { xs: '6px', sm: '6px', md: '16px', lg: '20px' } as const;
   const corner = (s: keyof typeof R) =>
     `var(--radius-control-${s === 'xs' ? 'sm' : s}, ${R[s]})`;
   const sizes = ['sm', 'md', 'lg'] as const;
