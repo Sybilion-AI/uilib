@@ -74,6 +74,34 @@ function paneVars(size: Size, drawnPx?: number): CSSProperties {
   return {};
 }
 
+// Drags running at once, across every Resizer: the body's user-select and
+// the truncation fast mode are shared, so the first drag sets them and the
+// last one to end puts them back.
+let bodyDrags = 0;
+let bodyUserSelect = '';
+let panelDrags = 0;
+
+function beginBodyDrag() {
+  if (bodyDrags++ === 0) {
+    bodyUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = 'none';
+  }
+}
+
+function endBodyDrag() {
+  if (bodyDrags > 0 && --bodyDrags === 0) {
+    document.body.style.userSelect = bodyUserSelect;
+  }
+}
+
+function beginPanelDrag() {
+  if (panelDrags++ === 0) notifyPanelWidthDragStart();
+}
+
+function endPanelDrag() {
+  if (panelDrags > 0 && --panelDrags === 0) notifyPanelWidthDragEnd();
+}
+
 /** A handle's value before layout: its pane's share of the pair, from the % sizes. */
 function initialAria(initial: Size[], i: number) {
   const a = initial[i];
@@ -120,10 +148,17 @@ export function Resizer({
   const minWidthsRef = useRef(minWidths);
   minWidthsRef.current = minWidths;
 
+  // The content box: flex panes share no padding.
   const totalPx = () => {
     const root = rootRef.current;
     if (!root) return 0;
-    return vertical ? root.clientHeight : root.clientWidth;
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(root) : null;
+    const pad = (a: string, b: string) =>
+      (parseFloat(cs?.getPropertyValue(a) ?? '') || 0) +
+      (parseFloat(cs?.getPropertyValue(b) ?? '') || 0);
+    return vertical
+      ? root.clientHeight - pad('padding-top', 'padding-bottom')
+      : root.clientWidth - pad('padding-left', 'padding-right');
   };
 
   const minsPx = (total: number) =>
@@ -135,8 +170,8 @@ export function Resizer({
   const autoPx = () =>
     panesRef.current.map((el, i) => {
       if (!el || chosenRef.current[i]?.kind !== 'auto') return 0;
-      const r = el.getBoundingClientRect();
-      return vertical ? r.height : r.width;
+      // Layout size, not the transformed one.
+      return vertical ? el.offsetHeight : el.offsetWidth;
     });
 
   /** The pair's mins, scaled down like the layout does when they do not fit. */
@@ -232,7 +267,9 @@ export function Resizer({
     if (!(combined > 0)) return false;
     const [minLeft, minRight] = pairMins(index, combined, total);
     const left = clampPair(nextLeft, combined, minLeft, minRight);
-    if (left == null || Math.abs(left - start[index]) < 0.01) return false;
+    // Nothing to do when the boundary is already drawn there.
+    const drawnLeft = drawnRef.current[index] ?? start[index];
+    if (left == null || Math.abs(left - drawnLeft) < 0.01) return false;
     chosenRef.current = movePair(
       chosenRef.current,
       index,
@@ -260,28 +297,27 @@ export function Resizer({
       let startPos = vertical ? e.clientY : e.clientX;
       let start = drawnRef.current.slice();
       let startTotal = totalPx();
-      const prevUserSelect = document.body.style.userSelect;
 
       root.classList.add(S.dragging);
       handle.setAttribute('data-active', '');
-      document.body.style.userSelect = 'none';
+      beginBodyDrag();
 
-      let moved = false;
+      let changed = false;
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
         const pos = vertical ? ev.clientY : ev.clientX;
-        // A press without a move changes nothing (and saves nothing).
-        if (!moved && pos === startPos) return;
-        // Truncated text stays cheap while a pane width changes on every move.
-        if (!moved) notifyPanelWidthDragStart();
-        moved = true;
         // The container resized mid-drag: carry on from what is drawn now.
         if (totalPx() !== startTotal) {
+          draw();
           start = drawnRef.current.slice();
           startPos = pos;
           startTotal = totalPx();
         }
-        moveBoundary(index, start[index] + (pos - startPos), start);
+        if (moveBoundary(index, start[index] + (pos - startPos), start)) {
+          // Truncated text stays cheap while a pane width changes on every move.
+          if (!changed) beginPanelDrag();
+          changed = true;
+        }
       };
 
       const stop = () => {
@@ -295,11 +331,11 @@ export function Resizer({
         }
         root.classList.remove(S.dragging);
         handle.removeAttribute('data-active');
-        document.body.style.userSelect = prevUserSelect;
-        if (moved) notifyPanelWidthDragEnd();
+        endBodyDrag();
+        if (changed) endPanelDrag();
         stopDragRef.current = null;
-        // Saved however the drag ends: pointer up, a new drag, or unmount.
-        if (moved) remember();
+        // Saved however the drag ends (pointer up, a new drag, unmount), when it moved something.
+        if (changed) remember();
       };
 
       const onUp = (ev: PointerEvent) => {

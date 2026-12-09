@@ -138,6 +138,26 @@ describe('Resizer', () => {
     expect(window.localStorage.getItem('uilib:resizer:k:2')).toBeNull();
   });
 
+  it('a drag back to where it started draws there again', () => {
+    render(<Resizer rememberKey="d" sizes={[50, 50]} content={panes(2)} />);
+    const handle = screen.getByRole('separator');
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 500 });
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 700 });
+    expect(grow('Pane 1')).toBe(700);
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 500 });
+    expect(grow('Pane 1')).toBe(500);
+    fireEvent.pointerUp(document, { pointerId: 1 });
+  });
+
+  it('a drag that moves nothing saves nothing', () => {
+    render(<Resizer rememberKey="n" sizes={[30, 70]} minWidths={[30]} content={panes(2)} />);
+    const handle = screen.getByRole('separator');
+    fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 300 });
+    fireEvent.pointerMove(document, { pointerId: 1, clientX: 100 });
+    fireEvent.pointerUp(document, { pointerId: 1 });
+    expect(window.localStorage.getItem('uilib:resizer:n:2')).toBeNull();
+  });
+
   it('uses the vertical keys in a column', () => {
     render(<Resizer vertical sizes={[50, 50]} content={panes(2)} />);
     const handle = screen.getByRole('separator');

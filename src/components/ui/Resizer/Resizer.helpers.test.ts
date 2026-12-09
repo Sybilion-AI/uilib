@@ -145,6 +145,13 @@ describe('movePair', () => {
   });
 });
 
+describe('movePair with px panes filling the container', () => {
+  test('a pane outside the pair stays at nothing', () => {
+    const next = movePair([px(800), pct(50), pct(50)], 0, 700, 100, [800, 0, 0], 800);
+    layoutPx(next, 800, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([700, 100, 0][i], 2));
+  });
+});
+
 describe('movePair with a squeezed px pane', () => {
   test('keeps the px pane chosen and no % pane collapses', () => {
     const chosen = [px(400), pct(30), pct(30), pct(40)];
