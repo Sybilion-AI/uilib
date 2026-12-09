@@ -146,9 +146,11 @@ describe('movePair', () => {
 });
 
 describe('movePair with px panes filling the container', () => {
-  test('a pane outside the pair stays at nothing', () => {
+  test('a pane outside the pair keeps its weight and comes back', () => {
     const next = movePair([px(800), pct(50), pct(50)], 0, 700, 100, [800, 0, 0], 800);
-    layoutPx(next, 800, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([700, 100, 0][i], 2));
+    expect(next[0]).toEqual(px(700));
+    expect(next[2]).toEqual(pct(50));
+    layoutPx(next, 2000, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([700, 650, 650][i], 2));
   });
 });
 

@@ -40,8 +40,8 @@ const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
- * One saved split per set of panes (their keys, or their count when they
- * have none), so showing a pane does not lose the other layout's.
+ * One saved split per layout (its panes' kinds, e.g. `px pct pct`), so
+ * showing a pane does not lose the other layout's.
  */
 const storageKey = (rememberKey: string, layout: string) =>
   `${LS_PREFIX}${rememberKey}:${layout}`;
@@ -146,7 +146,11 @@ export function Resizer({
   // false, null and undefined are no pane (`[nav, showSide && side]`).
   // `sizes` and `minWidths` stay matched to `content` by its own index.
   const isPane = (item: unknown) =>
-    item !== null && item !== undefined && item !== '' && typeof item !== 'boolean';
+    item !== null &&
+    item !== undefined &&
+    item !== '' &&
+    item !== 0 &&
+    typeof item !== 'boolean';
   const origIndex = content.flatMap((item, i) => (isPane(item) ? [i] : []));
   const items = origIndex.map(i => content[i]);
   const origKey = origIndex.join(' ');
@@ -156,10 +160,6 @@ export function Resizer({
   const paneKey = (item: unknown, i: number) =>
     isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`;
   const paneKeys = items.map(paneKey).join(' ');
-  // Keyed panes name their layout; unkeyed ones go by count.
-  const layoutKey = items.every(item => isValidElement(item) && item.key != null)
-    ? paneKeys
-    : String(count);
 
   // Sizes from the props go into the markup, so a server render is laid out
   // before the effects run; remembered sizes replace them on the client.
@@ -168,6 +168,10 @@ export function Resizer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [count, sizesKey, origKey],
   );
+
+  // A layout is named by its panes' kinds (`px pct pct`), not their keys, so
+  // a pane keyed by an id (one chat, then another) keeps the same saved split.
+  const layoutKey = initial.map(s => s.kind).join(' ');
 
   /** The sizes the person chose (or the props gave); drawn sizes are these fitted to the mins. */
   const chosenRef = useRef<Size[]>(initial);
@@ -270,6 +274,7 @@ export function Resizer({
     if (last?.key !== loadKey) {
       chosenRef.current = loadRemembered(rememberKey, layoutKey, initial) ?? initial;
     } else if (last.initial !== initial) {
+      // New `sizes` for the same layout apply as given.
       chosenRef.current = initial;
     }
     // Same key and same sizes (StrictMode runs effects twice): keep the split.

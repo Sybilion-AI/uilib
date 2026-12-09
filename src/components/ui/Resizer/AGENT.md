@@ -3,11 +3,11 @@ Resizer lays out panes side by side (or stacked with `vertical`) with a drag han
 ## When to use
 
 - To let people share space between adjacent panels: a navigation column and the page, a conversation and its side panel.
-- When the split should persist between visits: pass `rememberKey`; the saved split wins over `sizes` on mount, a later change of `sizes` applies (one saved split per set of keyed panes, or per pane count when panes have no key, so showing or hiding a pane keeps each layout's own).
+- When the split should persist between visits: pass `rememberKey`; the saved split wins over `sizes` on mount, a later change of `sizes` applies (one saved split per layout, named by its panes' kinds such as `px pct pct`, so showing or hiding a pane keeps each layout's own; use another key for two layouts of the same kinds).
 
 ## How to use
 
-- `content` is the list of panes, in order. `false`, `null`, `undefined` and `''` are no pane (`[nav, showSide && side]`); `sizes` and `minWidths` still follow `content`'s positions.
+- `content` is the list of panes, in order. `false`, `null`, `undefined`, `''` and `0` are no pane (`[nav, showSide && side]`); `sizes` and `minWidths` still follow `content`'s positions.
 - `sizes` gives each pane's starting size:
   - a number or `"40%"`: a share of the space left by the px and `auto` panes; missing ones share what the given ones leave, and the % panes always total 100.
   - `"280px"`: the pane keeps that width when the container resizes (a sidebar). When space runs short, % panes give way before px panes. With no % pane, the last px pane fills the rest.

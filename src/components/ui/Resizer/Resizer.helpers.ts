@@ -211,10 +211,18 @@ export function movePair(
     const pairPx = pairPct.reduce((acc, i) => acc + target.get(i)!, 0);
     const othersPx = free - pairPx;
     // The pair's weight that gives it `pairPx` beside the others' weight.
-    // With the other % panes drawn at nothing, they stay at nothing.
-    if (othersPx <= 0) others.forEach(i => (next[i] = { kind: 'pct', value: 0 }));
+    const oldPairWeight = pairPct.reduce((acc, i) => acc + weight(chosen[i]), 0);
+    const oldPairPx = pairPct.reduce((acc, i) => acc + (drawn[i] ?? 0), 0);
+    // Beside other % panes drawn at nothing (px panes fill the row), their
+    // weights stay and the pair scales its own by the px change.
     const pairWeight =
-      otherWeight > 0 && othersPx > 0 ? (pairPx * otherWeight) / othersPx : 100;
+      otherWeight > 0 && othersPx > 0
+        ? (pairPx * otherWeight) / othersPx
+        : otherWeight > 0
+          ? oldPairPx > 0
+            ? (oldPairWeight * pairPx) / oldPairPx
+            : oldPairWeight || otherWeight
+          : 100;
     pairPct.forEach(i => {
       const share = pairPx > 0 ? target.get(i)! / pairPx : 1 / pairPct.length;
       next[i] = { kind: 'pct', value: pairWeight * share };
