@@ -119,7 +119,7 @@ describe('Resizer', () => {
       <Resizer rememberKey="t" sizes={['300px', 100]} content={panes(2)} />,
     );
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
-    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:t:px pct')!)).toEqual(['310px', 100]);
+    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:h:t:px pct')!)).toEqual(['310px', 100]);
     unmount();
 
     render(<Resizer rememberKey="t" sizes={['300px', 100]} content={panes(2)} />);
@@ -127,10 +127,10 @@ describe('Resizer', () => {
   });
 
   it('ignores remembered sizes of another shape', () => {
-    window.localStorage.setItem('uilib:resizer:t:pct pct', JSON.stringify(['20px', 80]));
+    window.localStorage.setItem('uilib:resizer:h:t:pct pct', JSON.stringify(['20px', 80]));
     render(<Resizer rememberKey="t" content={panes(2)} />);
     expect(grow('Pane 1')).toBe(500);
-    window.localStorage.setItem('uilib:resizer:u:px pct', JSON.stringify([60, 40]));
+    window.localStorage.setItem('uilib:resizer:h:u:px pct', JSON.stringify([60, 40]));
     render(<Resizer rememberKey="u" sizes={['300px']} content={panes(2).map((p, i) => <b key={i}>{`X${i}`}</b>)} />);
     expect(paneOf('X0').style.getPropertyValue('--resizer-size')).toBe('300px');
   });
@@ -138,7 +138,7 @@ describe('Resizer', () => {
   it('a key press at a limit saves nothing', () => {
     render(<Resizer rememberKey="k" sizes={[30, 70]} minWidths={[30]} content={panes(2)} />);
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft' });
-    expect(window.localStorage.getItem('uilib:resizer:k:pct pct')).toBeNull();
+    expect(window.localStorage.getItem('uilib:resizer:h:k:pct pct')).toBeNull();
   });
 
   it('a drag back to where it started draws there again', () => {
@@ -158,7 +158,7 @@ describe('Resizer', () => {
     fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 300 });
     fireEvent.pointerMove(document, { pointerId: 1, clientX: 100 });
     fireEvent.pointerUp(document, { pointerId: 1 });
-    expect(window.localStorage.getItem('uilib:resizer:n:pct pct')).toBeNull();
+    expect(window.localStorage.getItem('uilib:resizer:h:n:pct pct')).toBeNull();
   });
 
   it('keeps a pane mounted when an earlier pane is hidden', () => {
@@ -185,7 +185,7 @@ describe('Resizer', () => {
   });
 
   it('applies new sizes for the same key and count', () => {
-    window.localStorage.setItem('uilib:resizer:r:pct pct', JSON.stringify([60, 40]));
+    window.localStorage.setItem('uilib:resizer:h:r:pct pct', JSON.stringify([60, 40]));
     const { rerender } = render(<Resizer rememberKey="r" sizes={[70, 30]} content={panes(2)} />);
     expect(grow('Pane 1')).toBe(600);
     rerender(<Resizer rememberKey="r" sizes={[100, 0]} content={panes(2)} />);
@@ -193,7 +193,7 @@ describe('Resizer', () => {
   });
 
   it('restores the saved split under StrictMode', () => {
-    window.localStorage.setItem('uilib:resizer:s:pct pct', JSON.stringify([70, 30]));
+    window.localStorage.setItem('uilib:resizer:h:s:pct pct', JSON.stringify([70, 30]));
     render(
       <React.StrictMode>
         <Resizer rememberKey="s" content={panes(2)} />
@@ -207,7 +207,7 @@ describe('Resizer', () => {
       <Resizer rememberKey="l" sizes={['240px']} content={[<b key="nav">Nav</b>, <b key="chat-a">A</b>]} />,
     );
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
-    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:l:px pct')!)).toEqual(['250px', 100]);
+    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:h:l:px pct')!)).toEqual(['250px', 100]);
     rerender(<Resizer rememberKey="l" sizes={['240px']} content={[<b key="nav">Nav</b>, <b key="chat-b">B</b>]} />);
     expect(size('Nav')).toBe('250px');
     // A layout of other kinds has its own.
@@ -268,7 +268,7 @@ describe('Resizer', () => {
         fireEvent.pointerMove(document, { pointerId: 1, clientX: 200 - (50 * k) / steps });
       }
       fireEvent.pointerUp(document, { pointerId: 1 });
-      const saved = window.localStorage.getItem(`uilib:resizer:d${steps}:px pct pct`);
+      const saved = window.localStorage.getItem(`uilib:resizer:h:d${steps}:px pct pct`);
       unmount();
       return saved;
     };
@@ -276,7 +276,7 @@ describe('Resizer', () => {
   });
 
   it('a saved px width carries into a layout with another pane shown', () => {
-    window.localStorage.setItem('uilib:resizer:r2:px pct', JSON.stringify(['300px', 100]));
+    window.localStorage.setItem('uilib:resizer:h:r2:px pct', JSON.stringify(['300px', 100]));
     const view = (side: boolean) => (
       <Resizer
         rememberKey="r2"
@@ -357,6 +357,17 @@ describe('Resizer', () => {
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
     rerender(<Resizer sizes={[60]} content={panes(2)} />);
     expect(grow('Pane 1')).toBe(700);
+  });
+
+  it('a prop change for one pane keeps the widened px pane', () => {
+    const view = (b: number) => (
+      <Resizer sizes={['240px', b, 100 - b]} content={[<b key="nav">Nav</b>, <b key="c">Chat</b>, <b key="s">Side</b>]} />
+    );
+    const { rerender } = render(view(60));
+    fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight', shiftKey: true });
+    const widened = size('Nav');
+    rerender(view(50));
+    expect(size('Nav')).toBe(widened);
   });
 
   it('a hidden pane leaves the others their own sizes and mins', () => {

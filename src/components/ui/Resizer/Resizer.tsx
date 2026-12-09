@@ -188,7 +188,6 @@ export function Resizer({
   const items = origIndex.map(i => content[i]);
   const origKey = origIndex.join(' ');
   const count = items.length;
-  const sizesKey = (sizes ?? []).map(String).join(' ');
   const minKey = (minWidths ?? []).map(String).join(' ');
   const paneKey = (item: unknown, i: number) =>
     isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`;
@@ -196,17 +195,18 @@ export function Resizer({
 
   // Sizes from the props go into the markup, so a server render is laid out
   // before the effects run; remembered sizes replace them on the client.
+  const shownSizesKey = origIndex.map(i => String(sizes?.[i])).join(' ');
   const initial = useMemo(
     () => initialSizes(count, origIndex.map(i => sizes?.[i])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [count, sizesKey, origKey],
+    [count, shownSizesKey, origKey],
   );
 
   // A layout is named by its panes' kinds (`px pct pct`), not their keys, so
   // a pane keyed by an id (one chat, then another) keeps the same saved split.
   const layoutKey = initial.map(s => s.kind).join(' ');
   // A column keeps its own saved splits: px there are heights.
-  const storeKey = rememberKey ? (vertical ? `${rememberKey}:v` : rememberKey) : undefined;
+  const storeKey = rememberKey ? `${vertical ? 'v' : 'h'}:${rememberKey}` : undefined;
 
   /** The sizes the person chose (or the props gave); drawn sizes are these fitted to the mins. */
   const chosenRef = useRef<Size[]>(initial);
@@ -303,6 +303,7 @@ export function Resizer({
   const loadedRef = useRef<{
     key: string;
     storeKey: string | undefined;
+    vertical: boolean;
     sizes: ResizerProps['sizes'];
     origIndex: number[];
   } | null>(null);
@@ -314,10 +315,10 @@ export function Resizer({
     panesRef.current.length = count;
     handlesRef.current.length = Math.max(count - 1, 0);
     // Without a saved split, a swapped pane keeps the split by position.
-    const loadKey = storeKey ? `${storeKey}:${layoutKey}` : `:${count}`;
+    const loadKey = storeKey ? `${storeKey}:${layoutKey}` : `${vertical ? 'v' : 'h'}::${count}`;
     const last = loadedRef.current;
     // First load (or a new key): the kept widths come from storage.
-    if (!last || last.storeKey !== storeKey) {
+    if (!last || last.storeKey !== storeKey || last.vertical !== vertical) {
       pxByOrigRef.current = loadRememberedPx(storeKey);
     }
     // New `sizes` from the props (by value, for panes shown before and now)
@@ -343,8 +344,9 @@ export function Resizer({
         loadRemembered(storeKey, layoutKey, initial) ?? initial,
       );
     } else if (sizesChanged) {
-      // Same layout, new sizes: they apply as given, and are what is saved.
-      chosenRef.current = initial;
+      // Same layout, new sizes: they apply as given (and are saved); a px
+      // pane whose own size did not change keeps the person's width.
+      chosenRef.current = withKeptPx(initial);
     } else if (
       chosenRef.current.length !== initial.length ||
       chosenRef.current.some((size, i) => size.kind !== initial[i].kind)
@@ -354,7 +356,7 @@ export function Resizer({
     }
     // Otherwise (a swap of panes of the same kinds, or StrictMode's second
     // run) the split stays as it is.
-    loadedRef.current = { key: loadKey, storeKey, sizes: sizes?.slice(), origIndex };
+    loadedRef.current = { key: loadKey, storeKey, vertical, sizes: sizes?.slice(), origIndex };
     // What is shown now is what a later layout keeps (a saved width included).
     chosenRef.current.forEach((size, i) => {
       if (size.kind === 'px') pxByOrigRef.current.set(origIndex[i], size.value);
@@ -362,7 +364,7 @@ export function Resizer({
     if (sizesChanged) remember();
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, storeKey, layoutKey]);
+  }, [initial, storeKey, layoutKey, vertical]);
 
   // New mins or direction, a resized container or auto pane: fit the chosen
   // sizes again, so the person's split comes back when there is room.
