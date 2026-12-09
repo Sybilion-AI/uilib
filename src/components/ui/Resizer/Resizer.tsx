@@ -31,7 +31,7 @@ import S from './Resizer.styl';
 import type { ResizerProps } from './Resizer.types';
 
 const LS_PREFIX = 'uilib:resizer:';
-/** Keyboard step, in % of the container (Shift: the large one). */
+/** Keyboard step, in % of the handle's pair (Shift: the large one). */
 const KEY_STEP = 1;
 const KEY_STEP_LARGE = 10;
 
@@ -143,7 +143,7 @@ export function Resizer({
   const panesRef = useRef<(HTMLDivElement | null)[]>([]);
   const handlesRef = useRef<(HTMLDivElement | null)[]>([]);
   const stopDragRef = useRef<(() => void) | null>(null);
-  // false, null and undefined are no pane (`[nav, showSide && side]`).
+  // false, null, undefined, '' and 0 are no pane (`[nav, showSide && side]`).
   // `sizes` and `minWidths` stay matched to `content` by its own index.
   const isPane = (item: unknown) =>
     item !== null &&
@@ -260,9 +260,14 @@ export function Resizer({
   };
 
   // New sizes from the props, a new key or pane count: start over from them.
-  // The saved split is read when the key or the pane count changes; new
-  // `sizes` for the same key and count apply as given.
-  const loadedRef = useRef<{ key: string; initial: string } | null>(null);
+  // The saved split is read when the layout changes (with rememberKey: the
+  // panes' kinds; without: their count); new `sizes` for the same layout
+  // apply as given.
+  const loadedRef = useRef<{
+    key: string;
+    initial: string;
+    origIndex: number[];
+  } | null>(null);
   useIsomorphicLayoutEffect(() => {
     // A drag of the old layout would save it under the new one.
     stopDragRef.current?.();
@@ -275,13 +280,22 @@ export function Resizer({
     // a new array with the same sizes, which is no change of `sizes`.
     const initialValue = JSON.stringify(serializeSizes(initial));
     if (last?.key !== loadKey) {
-      chosenRef.current = loadRemembered(rememberKey, layoutKey, initial) ?? initial;
+      const remembered = loadRemembered(rememberKey, layoutKey, initial);
+      // No saved split for the new layout: a px pane that stays (a widened
+      // sidebar) keeps its width when another pane is shown or hidden.
+      chosenRef.current =
+        remembered ??
+        initial.map((size, i): Size => {
+          const before = last ? last.origIndex.indexOf(origIndex[i]) : -1;
+          const prev = before >= 0 ? chosenRef.current[before] : undefined;
+          return size.kind === 'px' && prev?.kind === 'px' ? prev : size;
+        });
     } else if (last.initial !== initialValue) {
       // New `sizes` for the same layout apply as given.
       chosenRef.current = initial;
     }
     // Same key and same sizes (StrictMode runs effects twice): keep the split.
-    loadedRef.current = { key: loadKey, initial: initialValue };
+    loadedRef.current = { key: loadKey, initial: initialValue, origIndex };
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, rememberKey, layoutKey]);
@@ -437,7 +451,10 @@ export function Resizer({
       const forward = vertical ? 'ArrowDown' : 'ArrowRight';
       const start = drawnRef.current.slice();
       const sign = dirSign();
-      const step = ((e.shiftKey ? KEY_STEP_LARGE : KEY_STEP) / 100) * totalPx();
+      // A share of the pair, the same unit its aria values are in.
+      const step =
+        ((e.shiftKey ? KEY_STEP_LARGE : KEY_STEP) / 100) *
+        ((start[index] ?? 0) + (start[index + 1] ?? 0));
       const left = start[index] ?? 0;
 
       let next: number;

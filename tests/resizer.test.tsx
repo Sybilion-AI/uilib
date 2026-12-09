@@ -224,9 +224,25 @@ describe('Resizer', () => {
     );
     const { rerender } = render(view(true));
     fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'ArrowRight', shiftKey: true });
-    expect(size('Nav')).toBe('340px');
+    const widened = size('Nav');
+    expect(widened).not.toBe('240px');
     rerender(view(false));
-    expect(size('Nav')).toBe('340px');
+    expect(size('Nav')).toBe(widened);
+  });
+
+  it('a widened px pane keeps its width when a pane is shown', () => {
+    const view = (side: boolean) => (
+      <Resizer
+        sizes={['240px', 60, 40]}
+        content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>, side && <b key="side">Side</b>]}
+      />
+    );
+    const { rerender } = render(view(false));
+    fireEvent.keyDown(screen.getAllByRole('separator')[0], { key: 'End' });
+    const widened = size('Nav');
+    expect(widened).not.toBe('240px');
+    rerender(view(true));
+    expect(size('Nav')).toBe(widened);
   });
 
   it('a hidden pane leaves the others their own sizes and mins', () => {
