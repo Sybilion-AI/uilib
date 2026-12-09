@@ -218,7 +218,7 @@ describe('Resizer', () => {
   it('keeps the split when one shown pane is swapped for another', () => {
     const view = (docs: boolean) => (
       <Resizer
-        sizes={['240px', 60, 40, 40]}
+        sizes={['240px', 60, 40, 30]}
         content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>, docs && <b key="docs">Docs</b>, !docs && <b key="prev">Prev</b>]}
       />
     );
@@ -243,6 +243,36 @@ describe('Resizer', () => {
     expect(widened).not.toBe('240px');
     rerender(view(true));
     expect(size('Nav')).toBe(widened);
+  });
+
+  it('a px pane keeps its width when the only % pane hides and shows', () => {
+    const view = (chat: boolean) => (
+      <Resizer sizes={['240px', 100]} content={[<b key="nav">Nav</b>, chat && <b key="chat">Chat</b>]} />
+    );
+    const { rerender } = render(view(true));
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    const widened = size('Nav');
+    rerender(view(false));
+    rerender(view(true));
+    expect(size('Nav')).toBe(widened);
+  });
+
+  it('a drag gives the same split however many moves it takes', () => {
+    const drag = (steps: number) => {
+      const { unmount } = render(
+        <Resizer rememberKey={`d${steps}`} sizes={['240px', 50, 50]} minWidths={[undefined, '600px']} content={panes(3)} />,
+      );
+      const handle = screen.getAllByRole('separator')[0];
+      fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 200 });
+      for (let k = 1; k <= steps; k++) {
+        fireEvent.pointerMove(document, { pointerId: 1, clientX: 200 - (50 * k) / steps });
+      }
+      fireEvent.pointerUp(document, { pointerId: 1 });
+      const saved = window.localStorage.getItem(`uilib:resizer:d${steps}:px pct pct`);
+      unmount();
+      return saved;
+    };
+    expect(drag(50)).toBe(drag(1));
   });
 
   it('a hidden pane leaves the others their own sizes and mins', () => {

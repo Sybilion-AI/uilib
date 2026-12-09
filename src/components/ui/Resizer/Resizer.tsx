@@ -263,11 +263,9 @@ export function Resizer({
   // The saved split is read when the layout changes (with rememberKey: the
   // panes' kinds; without: their count); new `sizes` for the same layout
   // apply as given.
-  const loadedRef = useRef<{
-    key: string;
-    initial: string;
-    origIndex: number[];
-  } | null>(null);
+  const loadedRef = useRef<{ key: string; sizes: string } | null>(null);
+  /** The px the person gave each px pane, by its index in `content`; kept while panes come and go. */
+  const pxByOrigRef = useRef(new Map<number, number>());
   useIsomorphicLayoutEffect(() => {
     // A drag of the old layout would save it under the new one.
     stopDragRef.current?.();
@@ -276,26 +274,31 @@ export function Resizer({
     // Without a saved split, a swapped pane keeps the split by position.
     const loadKey = rememberKey ? `${rememberKey}:${layoutKey}` : `:${count}`;
     const last = loadedRef.current;
-    // By value: swapping one shown pane for another of the same kind gives
-    // a new array with the same sizes, which is no change of `sizes`.
-    const initialValue = JSON.stringify(serializeSizes(initial));
+    // New `sizes` from the props (by value) start over from them.
+    if (last && last.sizes !== sizesKey) pxByOrigRef.current.clear();
+    // A px pane that stays (a widened sidebar) keeps the person's width
+    // when another pane is shown, hidden or swapped.
+    const withKeptPx = (sizes: Size[]) =>
+      sizes.map((size, i): Size => {
+        const kept = pxByOrigRef.current.get(origIndex[i]);
+        return size.kind === 'px' && kept !== undefined ? { kind: 'px', value: kept } : size;
+      });
     if (last?.key !== loadKey) {
-      const remembered = loadRemembered(rememberKey, layoutKey, initial);
-      // No saved split for the new layout: a px pane that stays (a widened
-      // sidebar) keeps its width when another pane is shown or hidden.
       chosenRef.current =
-        remembered ??
-        initial.map((size, i): Size => {
-          const before = last ? last.origIndex.indexOf(origIndex[i]) : -1;
-          const prev = before >= 0 ? chosenRef.current[before] : undefined;
-          return size.kind === 'px' && prev?.kind === 'px' ? prev : size;
-        });
-    } else if (last.initial !== initialValue) {
-      // New `sizes` for the same layout apply as given.
+        loadRemembered(rememberKey, layoutKey, initial) ?? withKeptPx(initial);
+    } else if (last.sizes !== sizesKey) {
+      // Same layout, new sizes: they apply as given.
       chosenRef.current = initial;
+    } else if (
+      chosenRef.current.length !== initial.length ||
+      chosenRef.current.some((size, i) => size.kind !== initial[i].kind)
+    ) {
+      // Same sizes, other panes shown: px panes keep the person's widths.
+      chosenRef.current = withKeptPx(initial);
     }
-    // Same key and same sizes (StrictMode runs effects twice): keep the split.
-    loadedRef.current = { key: loadKey, initial: initialValue, origIndex };
+    // Otherwise (a swap of panes of the same kinds, or StrictMode's second
+    // run) the split stays as it is.
+    loadedRef.current = { key: loadKey, sizes: sizesKey };
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, rememberKey, layoutKey]);
@@ -330,13 +333,17 @@ export function Resizer({
   const handleDisabled = (i: number) =>
     initial[i]?.kind === 'auto' || initial[i + 1]?.kind === 'auto';
 
-  /** Moves the boundary after pane `index` so the pane before it is `nextLeft` px. */
-  /** Returns whether the boundary moved. */
+  /**
+   * Moves the boundary after pane `index` so the pane before it is
+   * `nextLeft` px, from the sizes drawn (`start`) and chosen (`from`) when
+   * the move began. Returns whether the boundary moved.
+   */
   const moveBoundary = (
     index: number,
     nextLeft: number,
     start: number[],
     total = totalPx(),
+    from = chosenRef.current,
   ) => {
     const combined = start[index] + start[index + 1];
     if (!(combined > 0)) return false;
@@ -346,13 +353,17 @@ export function Resizer({
     const drawnLeft = drawnRef.current[index] ?? start[index];
     if (left == null || Math.abs(left - drawnLeft) < 0.01) return false;
     chosenRef.current = movePair(
-      chosenRef.current,
+      from,
       index,
       left,
       combined - left,
       start,
       total,
     );
+    // The person's px for each px pane, kept across layouts.
+    chosenRef.current.forEach((s, i) => {
+      if (s.kind === 'px') pxByOrigRef.current.set(origIndexRef.current[i], s.value);
+    });
     draw(total);
     return true;
   };
@@ -380,7 +391,9 @@ export function Resizer({
       let startPos = vertical ? e.clientY : e.clientX;
       let start = drawnRef.current.slice();
       let startTotal = totalPx();
-      let lastPos = startPos;
+      // One snapshot per drag: every move works from it, so the result does
+      // not depend on how many pointer events arrive.
+      let from = chosenRef.current;
 
       // Attributes React does not own, so a className change mid-drag keeps them.
       root.setAttribute('data-dragging', '');
@@ -391,24 +404,20 @@ export function Resizer({
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
         const pos = vertical ? ev.clientY : ev.clientX;
-        // The container or a pane outside the pair resized mid-drag: carry on
-        // from what is drawn now.
-        // One measure per move.
-        const total = totalPx();
-        const outside = (d: number[]) =>
-          d.reduce((acc, n, i) => acc + (i === index || i === index + 1 ? 0 : n), 0);
-        if (
-          total !== startTotal ||
-          Math.abs(outside(drawnRef.current) - outside(start)) > 0.5
-        ) {
+        const total = totalPx(); // one measure per move
+        // The container or an auto pane resized mid-drag: carry on from what
+        // is drawn now, keeping the pointer's offset (overshoot included).
+        const autoSum = (d: number[]) =>
+          d.reduce((acc, n, i) => acc + (chosenRef.current[i]?.kind === 'auto' ? n : 0), 0);
+        if (total !== startTotal || Math.abs(autoSum(drawnRef.current) - autoSum(start)) > 0.5) {
+          const target = start[index] + sign * (pos - startPos);
           draw(total);
           start = drawnRef.current.slice();
-          // From the last applied position, so this move still counts.
-          startPos = lastPos;
+          from = chosenRef.current;
+          startPos = pos - sign * (target - start[index]);
           startTotal = total;
         }
-        if (moveBoundary(index, start[index] + sign * (pos - startPos), start, total)) {
-          lastPos = pos;
+        if (moveBoundary(index, start[index] + sign * (pos - startPos), start, total, from)) {
           // Truncated text stays cheap while a pane width changes on every move.
           if (!changed) beginPanelDrag();
           changed = true;
