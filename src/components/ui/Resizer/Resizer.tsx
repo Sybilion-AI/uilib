@@ -139,6 +139,9 @@ export function Resizer({
   const count = content.length;
   const sizesKey = (sizes ?? []).map(String).join(' ');
   const minKey = (minWidths ?? []).map(String).join(' ');
+  const paneKeys = content
+    .map((item, i) => (isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`))
+    .join(' ');
 
   // Sizes from the props go into the markup, so a server render is laid out
   // before the effects run; remembered sizes replace them on the client.
@@ -229,12 +232,19 @@ export function Resizer({
   };
 
   // New sizes from the props, a new key or pane count: start over from them.
+  // The saved split is read when the key or the pane count changes; new
+  // `sizes` for the same key and count apply as given.
+  const loadedRef = useRef<string | null>(null);
   useIsomorphicLayoutEffect(() => {
     // A drag of the old layout would save it under the new one.
     stopDragRef.current?.();
     panesRef.current.length = count;
     handlesRef.current.length = Math.max(count - 1, 0);
-    chosenRef.current = loadRemembered(rememberKey, initial) ?? initial;
+    const loadKey = `${rememberKey ?? ''}:${count}`;
+    const remembered =
+      loadedRef.current === loadKey ? null : loadRemembered(rememberKey, initial);
+    loadedRef.current = loadKey;
+    chosenRef.current = remembered ?? initial;
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, rememberKey]);
@@ -254,8 +264,9 @@ export function Resizer({
       if (s.kind === 'auto' && el) ro.observe(el);
     });
     return () => ro.disconnect();
+    // A pane swapped for another (new key) mounts with the props' size: redraw it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minKey, vertical, initial]);
+  }, [minKey, vertical, initial, paneKeys]);
 
   // A drag still running when the component unmounts.
   useEffect(() => () => stopDragRef.current?.(), []);
@@ -315,7 +326,8 @@ export function Resizer({
       let start = drawnRef.current.slice();
       let startTotal = totalPx();
 
-      root.classList.add(S.dragging);
+      // Attributes React does not own, so a className change mid-drag keeps them.
+      root.setAttribute('data-dragging', '');
       handle.setAttribute('data-active', '');
       beginBodyDrag();
 
@@ -352,7 +364,7 @@ export function Resizer({
         } catch {
           // Capture already released.
         }
-        root.classList.remove(S.dragging);
+        root.removeAttribute('data-dragging');
         handle.removeAttribute('data-active');
         endBodyDrag();
         if (changed) endPanelDrag();

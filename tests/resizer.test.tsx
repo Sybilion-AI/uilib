@@ -172,6 +172,24 @@ describe('Resizer', () => {
     expect(screen.getByText('Chat 1')).toBeInTheDocument();
   });
 
+  it('draws a swapped-in pane at the split, not the props size', () => {
+    const { rerender } = render(
+      <Resizer sizes={[50, 50]} content={[<b key="a">A</b>, <b key="b">B</b>]} />,
+    );
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    rerender(<Resizer sizes={[50, 50]} content={[<b key="a">A</b>, <b key="c">C</b>]} />);
+    expect(grow('A')).toBe(600);
+    expect(grow('C')).toBe(400);
+  });
+
+  it('applies new sizes for the same key and count', () => {
+    window.localStorage.setItem('uilib:resizer:r:2', JSON.stringify([60, 40]));
+    const { rerender } = render(<Resizer rememberKey="r" sizes={[70, 30]} content={panes(2)} />);
+    expect(grow('Pane 1')).toBe(600);
+    rerender(<Resizer rememberKey="r" sizes={[100, 0]} content={panes(2)} />);
+    expect(grow('Pane 1')).toBe(1000);
+  });
+
   it('moves the other way in a right-to-left row', () => {
     const { container } = render(<Resizer sizes={[50, 50]} content={panes(2)} />);
     // jsdom does not inherit `direction`: set it on the root itself.

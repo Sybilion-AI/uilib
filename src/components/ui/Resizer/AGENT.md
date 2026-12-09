@@ -3,7 +3,7 @@ Resizer lays out panes side by side (or stacked with `vertical`) with a drag han
 ## When to use
 
 - To let people share space between adjacent panels: a navigation column and the page, a conversation and its side panel.
-- When the split should persist between visits: pass `rememberKey` (one saved split per pane count, so showing or hiding a pane keeps each layout's own).
+- When the split should persist between visits: pass `rememberKey`; the saved split wins over `sizes` on mount, a later change of `sizes` applies (one saved split per pane count, so showing or hiding a pane keeps each layout's own).
 
 ## How to use
 
