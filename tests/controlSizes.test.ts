@@ -39,6 +39,7 @@ describe('control sizes', () => {
     expect(token('--radius-control-sm')).toBe('12px');
     expect(token('--radius-control-md')).toBe('16px');
     expect(token('--radius-control-lg')).toBe('20px');
+    expect(token('--radius-button')).toBe('var(--radius-control-md)');
   });
 
   const H = { xs: '28px', sm: '32px', md: '40px', lg: '48px' } as const;
@@ -70,7 +71,12 @@ describe('control sizes', () => {
     );
   });
 
-  it.each(controls)('%s has the corner of its size', (_, file, sel) => {
+  // A clean Input has no corner: its renderer sets one.
+  const cornerSel: Record<string, (s: string) => string> = {
+    Input: s => `.root.variant-default.size-${s}`,
+  };
+  it.each(controls)('%s has the corner of its size', (name, file, sizeSel) => {
+    const sel = cornerSel[name] ?? sizeSel;
     const css = compile(file);
     for (const s of sizes) {
       expect(decls(css, sel(s), 'border-radius').at(-1)).toBe(corner(s));
@@ -84,7 +90,7 @@ describe('control sizes', () => {
 
   it.each([
     ['Button', 'Button/Button.styl', '.round', '.sizeLg {'],
-    ['Input', 'Input/Input.styl', '.root.round', '.root.size-lg {'],
+    ['Input', 'Input/Input.styl', '.root.variant-default.round', '.root.variant-default.size-lg {'],
   ])('%s round is a pill, after the size rules', (_, file, sel, lg) => {
     const css = compile(file);
     expect(decls(css, sel, 'border-radius').at(-1)).toBe('100px');
@@ -104,5 +110,14 @@ describe('control sizes', () => {
   it('keeps a md icon button square', () => {
     const css = compile('Button/Button.styl');
     expect(decls(css, '.sizeIcon.sizeMd', 'width').at(-1)).toBe('var(--control-h-md, 40px)');
+  });
+});
+
+describe('clean Input', () => {
+  it('sets no corner, so its renderer can', () => {
+    const css = compile('Input/Input.styl');
+    for (const s of ['sm', 'md', 'lg']) {
+      expect(decls(css, `.root.size-${s}`, 'border-radius')).toEqual([]);
+    }
   });
 });

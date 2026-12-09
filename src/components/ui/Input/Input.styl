@@ -40,20 +40,29 @@
   &.size-sm
     height var(--control-h-sm, 32px)
     font-size var(--text-xs)
-    border-radius var(--radius-control-sm, 12px)
 
   &.size-md
     height var(--control-h-md, 40px)
     font-size var(--text-sm)
-    border-radius var(--radius-control-md, 16px)
 
   &.size-lg
     height var(--control-h-lg, 48px)
     font-size var(--text-base)
+
+  // A bordered field's corner grows with its size; a clean one has none, so
+  // the component that renders it can set its own (ENG-2766).
+  &.variant-default.size-sm
+    border-radius var(--radius-control-sm, 12px)
+
+  &.variant-default.size-md
+    border-radius var(--radius-control-md, 16px)
+
+  &.variant-default.size-lg
     border-radius var(--radius-control-lg, 20px)
 
   // Pill corners; after the size rules so it overrides their corner
-  &.round
+  &.round,
+  &.variant-default.round
     border-radius 100px
 
   &:placeholder
