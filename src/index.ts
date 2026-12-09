@@ -60,6 +60,7 @@ export * from './components/ui/Progress';
 export * from './components/ui/RadioGroup';
 export * from './components/ui/RegionCoords';
 export * from './components/ui/Renamer';
+export * from './components/ui/Resizer';
 export * from './components/ui/Select';
 export * from './components/ui/Separator';
 export * from './components/ui/Sheet';
