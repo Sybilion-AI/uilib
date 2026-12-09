@@ -20,17 +20,16 @@
 
 .pane
   box-sizing border-box
-  flex 1 1 var(--width)
+  // A % pane shares the free space by its weight; px and auto panes keep their size.
+  flex var(--grow, 1) 1 0px
   min-width 0
   min-height 0
-  overflow hidden
-  width var(--width)
-  height 100%
 
-.root.vertical > .pane
-  flex 1 1 var(--height)
-  width 100%
-  height var(--height)
+  &[data-size="px"]
+    flex 0 0 var(--size)
+
+  &[data-size="auto"]
+    flex 0 0 auto
 
 // Zero-width so panes meet edge to edge; the hit area and the line are pseudo-elements.
 .handle
@@ -42,6 +41,10 @@
   touch-action none
   user-select none
   outline none
+
+  &[aria-disabled]
+    cursor default
+    pointer-events none
 
   &::before
     content ''

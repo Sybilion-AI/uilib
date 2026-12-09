@@ -11,78 +11,58 @@ import {
 } from 'react';
 
 import {
-  clampAll,
+  type Size,
   clampPair,
+  deserializeSizes,
   initialSizes,
-  isPxMin,
-  isValidSizes,
-  minToPct,
-  toPct,
+  layoutPx,
+  minToPx,
+  round,
+  serializeSizes,
+  sizesFromPx,
 } from './Resizer.helpers';
 import S from './Resizer.styl';
-import type { ResizerProps, SizeValue } from './Resizer.types';
+import type { ResizerProps } from './Resizer.types';
 
 const LS_PREFIX = 'uilib:resizer:';
+/** Keyboard step, in % of the container (Shift: the large one). */
 const KEY_STEP = 1;
 const KEY_STEP_LARGE = 10;
 
-// useLayoutEffect warns during a server render; the effect only touches the DOM.
+// useLayoutEffect warns during a server render; the effects only touch the DOM.
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function readPct(el: HTMLElement, prop: string, fallback: number) {
-  const n = parseFloat(el.style.getPropertyValue(prop));
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function writePct(el: HTMLElement, value: number) {
-  const v = toPct(value);
-  el.style.setProperty('--width', v);
-  el.style.setProperty('--height', v);
-}
-
-function loadRemembered(rememberKey: string | undefined, count: number) {
+function loadRemembered(rememberKey: string | undefined, kinds: Size[]) {
   if (!rememberKey || typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(`${LS_PREFIX}${rememberKey}`);
-    const stored: unknown = raw ? JSON.parse(raw) : null;
-    return isValidSizes(stored, count) ? stored : null;
+    return raw ? deserializeSizes(JSON.parse(raw), kinds) : null;
   } catch {
     return null;
   }
 }
 
-function saveRemembered(rememberKey: string, sizes: number[]) {
+function saveRemembered(rememberKey: string, sizes: Size[]) {
   try {
     window.localStorage.setItem(
       `${LS_PREFIX}${rememberKey}`,
-      JSON.stringify(sizes.map(n => Number(n.toFixed(4)))),
+      JSON.stringify(serializeSizes(sizes)),
     );
   } catch {
-    // Storage full or blocked: sizes still apply for this page view.
+    // Storage full or blocked: the sizes still apply for this page view.
   }
 }
 
-function minsToPct(
-  minWidths: SizeValue[] | undefined,
-  count: number,
-  totalPx: number,
-) {
-  return Array.from({ length: count }, (_, i) =>
-    minToPct(minWidths?.[i], totalPx),
-  );
-}
-
-function applySizes(
-  panes: (HTMLDivElement | null)[],
-  values: number[],
-  mins: number[],
-) {
-  const next = clampAll(values, mins);
-  panes.forEach((el, i) => {
-    if (el) writePct(el, next[i]);
-  });
-  return next;
+/** CSS variables a pane is drawn with: `--size` for a px pane, `--grow` for a % pane. */
+function paneVars(size: Size, drawnPx?: number): CSSProperties {
+  if (size.kind === 'px') {
+    return { '--size': `${round(drawnPx ?? size.value)}px` } as CSSProperties;
+  }
+  if (size.kind === 'pct') {
+    return { '--grow': String(round(size.value)) } as CSSProperties;
+  }
+  return {};
 }
 
 export function Resizer({
@@ -99,10 +79,8 @@ export function Resizer({
   const handlesRef = useRef<(HTMLDivElement | null)[]>([]);
   const stopDragRef = useRef<(() => void) | null>(null);
   const count = content.length;
-  const equal = count ? 100 / count : 0;
-  const prop = vertical ? '--height' : '--width';
-  const sizesKey = sizes?.join(' ') ?? '';
-  const minKey = minWidths?.map(String).join(' ') ?? '';
+  const sizesKey = (sizes ?? []).map(String).join(' ');
+  const minKey = (minWidths ?? []).map(String).join(' ');
 
   // Sizes from the props go into the markup, so a server render is laid out
   // before the effects run; remembered sizes replace them on the client.
@@ -112,161 +90,192 @@ export function Resizer({
     [count, sizesKey],
   );
 
+  /** The sizes the person chose (or the props gave); drawn sizes are these fitted to the mins. */
+  const chosenRef = useRef<Size[]>(initial);
+  /** The px each pane was last drawn at. */
+  const drawnRef = useRef<number[]>([]);
+  const minWidthsRef = useRef(minWidths);
+  minWidthsRef.current = minWidths;
+
   const totalPx = () => {
     const root = rootRef.current;
     if (!root) return 0;
     return vertical ? root.clientHeight : root.clientWidth;
   };
 
-  const currentSizes = () =>
-    panesRef.current.map(el => (el ? readPct(el, prop, equal) : equal));
+  const minsPx = (total: number) =>
+    Array.from({ length: count }, (_, i) =>
+      minToPx(minWidthsRef.current?.[i], total),
+    );
 
-  // Each handle reports the size of the pane before it.
-  const syncHandles = () => {
+  const autoPx = () =>
+    panesRef.current.map(el => {
+      if (!el) return 0;
+      const r = el.getBoundingClientRect();
+      return vertical ? r.height : r.width;
+    });
+
+  /** Each handle reports where it sits in its pair, and the pair's limits, in %. */
+  const syncHandles = (total: number) => {
+    const drawn = drawnRef.current;
+    const mins = minsPx(total);
     handlesRef.current.forEach((el, i) => {
-      const pane = panesRef.current[i];
-      if (el && pane) {
-        el.setAttribute(
-          'aria-valuenow',
-          String(Math.round(readPct(pane, prop, equal))),
-        );
-      }
+      if (!el) return;
+      const combined = (drawn[i] ?? 0) + (drawn[i + 1] ?? 0);
+      if (combined <= 0) return;
+      const pct = (n: number) => String(Math.round((n / combined) * 100));
+      el.setAttribute('aria-valuenow', pct(drawn[i] ?? 0));
+      el.setAttribute('aria-valuemin', pct(Math.min(mins[i], combined)));
+      el.setAttribute('aria-valuemax', pct(Math.max(combined - mins[i + 1], 0)));
     });
   };
 
+  /** Draws the chosen sizes, fitted to the container and the mins. */
+  const draw = () => {
+    const total = totalPx();
+    const chosen = chosenRef.current;
+    const drawn = layoutPx(chosen, total, autoPx(), minsPx(total));
+    drawnRef.current = drawn;
+    panesRef.current.forEach((el, i) => {
+      const size = chosen[i];
+      if (!el || !size) return;
+      el.style.removeProperty('--size');
+      el.style.removeProperty('--grow');
+      // Before the container has a size the chosen values are drawn as given.
+      const vars = paneVars(
+        size.kind === 'pct' && total > 0
+          ? { kind: 'pct', value: drawn[i] }
+          : size,
+        total > 0 ? drawn[i] : undefined,
+      ) as Record<string, string>;
+      Object.entries(vars).forEach(([k, v]) => el.style.setProperty(k, v));
+    });
+    syncHandles(total);
+  };
+
+  // New sizes from the props, a new key or pane count: start over from them.
   useIsomorphicLayoutEffect(() => {
     panesRef.current.length = count;
     handlesRef.current.length = Math.max(count - 1, 0);
-    applySizes(
-      panesRef.current,
-      loadRemembered(rememberKey, count) ?? initial,
-      minsToPct(minWidths, count, totalPx()),
-    );
-    syncHandles();
+    chosenRef.current = loadRemembered(rememberKey, initial) ?? initial;
+    draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, initial, rememberKey, minKey, vertical]);
+  }, [initial, rememberKey]);
 
-  // Pixel mins change in % whenever the container does.
+  // New mins or direction, a resized container or auto pane: fit the chosen
+  // sizes again, so the person's split comes back when there is room.
   useIsomorphicLayoutEffect(() => {
+    draw();
     const root = rootRef.current;
-    if (!root || !minWidths?.some(isPxMin) || typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const ro = new ResizeObserver(() => {
-      applySizes(
-        panesRef.current,
-        currentSizes(),
-        minsToPct(minWidths, count, totalPx()),
-      );
-      syncHandles();
-    });
+    if (!root || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => draw());
     ro.observe(root);
+    chosenRef.current.forEach((s, i) => {
+      const el = panesRef.current[i];
+      if (s.kind === 'auto' && el) ro.observe(el);
+    });
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, minKey, vertical]);
+  }, [minKey, vertical, initial]);
 
   // A drag still running when the component unmounts.
   useEffect(() => () => stopDragRef.current?.(), []);
 
   const remember = () => {
-    if (rememberKey) saveRemembered(rememberKey, currentSizes());
+    if (rememberKey) saveRemembered(rememberKey, chosenRef.current);
   };
 
-  /** Moves the boundary after pane `index` to `nextLeft` (%), within both panes' mins. */
-  const moveBoundary = (
-    index: number,
-    nextLeft: number,
-    startLeft: number,
-    combined: number,
-  ) => {
-    const left = panesRef.current[index];
-    const right = panesRef.current[index + 1];
-    if (!left || !right) return;
+  const isFixed = (i: number) => chosenRef.current[i]?.kind === 'auto';
+  const handleDisabled = (i: number) =>
+    initial[i]?.kind === 'auto' || initial[i + 1]?.kind === 'auto';
+
+  /** Moves the boundary after pane `index` so the pane before it is `nextLeft` px. */
+  const moveBoundary = (index: number, nextLeft: number, start: number[]) => {
     const total = totalPx();
-    const minLeft = minToPct(minWidths?.[index], total);
-    const minRight = minToPct(minWidths?.[index + 1], total);
-    const clamped = clampPair(nextLeft, combined, minLeft, minRight) ?? startLeft;
-    writePct(left, clamped);
-    writePct(right, combined - clamped);
-    syncHandles();
+    const mins = minsPx(total);
+    const combined = start[index] + start[index + 1];
+    const left = clampPair(nextLeft, combined, mins[index], mins[index + 1]);
+    if (left == null) return;
+    const px = start.slice();
+    px[index] = left;
+    px[index + 1] = combined - left;
+    chosenRef.current = sizesFromPx(px, chosenRef.current);
+    draw();
   };
 
-  const onPointerDown = (index: number) => (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    const left = panesRef.current[index];
-    const right = panesRef.current[index + 1];
-    const root = rootRef.current;
-    if (!left || !right || !root) return;
+  const onPointerDown =
+    (index: number) => (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || isFixed(index) || isFixed(index + 1)) return;
+      const root = rootRef.current;
+      if (!root) return;
 
-    e.preventDefault();
-    stopDragRef.current?.();
-    const handle = e.currentTarget;
-    const pointerId = e.pointerId;
-    handle.setPointerCapture?.(pointerId);
+      e.preventDefault();
+      stopDragRef.current?.();
+      const handle = e.currentTarget;
+      const pointerId = e.pointerId;
+      handle.setPointerCapture?.(pointerId);
 
-    const startPos = vertical ? e.clientY : e.clientX;
-    const total = totalPx();
-    const startLeft = readPct(left, prop, equal);
-    const combined = startLeft + readPct(right, prop, equal);
+      const startPos = vertical ? e.clientY : e.clientX;
+      const start = drawnRef.current.slice();
+      const prevUserSelect = document.body.style.userSelect;
 
-    root.classList.add(S.dragging);
-    handle.setAttribute('data-active', '');
-    document.body.style.userSelect = 'none';
+      root.classList.add(S.dragging);
+      handle.setAttribute('data-active', '');
+      document.body.style.userSelect = 'none';
 
-    const onMove = (ev: PointerEvent) => {
-      if (total <= 0) return;
-      const pos = vertical ? ev.clientY : ev.clientX;
-      const delta = ((pos - startPos) / total) * 100;
-      moveBoundary(index, startLeft + delta, startLeft, combined);
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        const pos = vertical ? ev.clientY : ev.clientX;
+        moveBoundary(index, start[index] + (pos - startPos), start);
+      };
+
+      const stop = () => {
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        document.removeEventListener('pointercancel', onUp);
+        try {
+          handle.releasePointerCapture?.(pointerId);
+        } catch {
+          // Capture already released.
+        }
+        root.classList.remove(S.dragging);
+        handle.removeAttribute('data-active');
+        document.body.style.userSelect = prevUserSelect;
+        stopDragRef.current = null;
+      };
+
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        stop();
+        remember();
+      };
+
+      stopDragRef.current = stop;
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+      document.addEventListener('pointercancel', onUp);
     };
 
-    const stop = () => {
-      document.removeEventListener('pointermove', onMove);
-      document.removeEventListener('pointerup', onUp);
-      document.removeEventListener('pointercancel', onUp);
-      try {
-        handle.releasePointerCapture?.(pointerId);
-      } catch {
-        // Capture already released.
-      }
-      root.classList.remove(S.dragging);
-      handle.removeAttribute('data-active');
-      document.body.style.removeProperty('user-select');
-      stopDragRef.current = null;
-    };
+  const onKeyDown =
+    (index: number) => (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (isFixed(index) || isFixed(index + 1)) return;
+      const back = vertical ? 'ArrowUp' : 'ArrowLeft';
+      const forward = vertical ? 'ArrowDown' : 'ArrowRight';
+      const start = drawnRef.current.slice();
+      const step = ((e.shiftKey ? KEY_STEP_LARGE : KEY_STEP) / 100) * totalPx();
+      const left = start[index] ?? 0;
 
-    const onUp = () => {
-      stop();
+      let next: number;
+      if (e.key === back) next = left - step;
+      else if (e.key === forward) next = left + step;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = left + (start[index + 1] ?? 0);
+      else return;
+
+      e.preventDefault();
+      moveBoundary(index, next, start);
       remember();
     };
-
-    stopDragRef.current = stop;
-    document.addEventListener('pointermove', onMove);
-    document.addEventListener('pointerup', onUp);
-    document.addEventListener('pointercancel', onUp);
-  };
-
-  const onKeyDown = (index: number) => (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const left = panesRef.current[index];
-    const right = panesRef.current[index + 1];
-    if (!left || !right) return;
-    const back = vertical ? 'ArrowUp' : 'ArrowLeft';
-    const forward = vertical ? 'ArrowDown' : 'ArrowRight';
-    const startLeft = readPct(left, prop, equal);
-    const combined = startLeft + readPct(right, prop, equal);
-    const step = e.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
-
-    let next: number;
-    if (e.key === back) next = startLeft - step;
-    else if (e.key === forward) next = startLeft + step;
-    else if (e.key === 'Home') next = 0;
-    else if (e.key === 'End') next = combined;
-    else return;
-
-    e.preventDefault();
-    moveBoundary(index, next, startLeft, combined);
-    remember();
-  };
 
   return (
     <div
@@ -282,12 +291,8 @@ export function Resizer({
             }}
             className={S.pane}
             data-slot="resizer-pane"
-            style={
-              {
-                '--width': toPct(initial[i]),
-                '--height': toPct(initial[i]),
-              } as CSSProperties
-            }
+            data-size={initial[i]?.kind}
+            style={paneVars(initial[i])}
           >
             {item}
           </div>
@@ -299,12 +304,10 @@ export function Resizer({
               className={S.handle}
               data-slot="resizer-handle"
               role="separator"
-              tabIndex={0}
+              tabIndex={handleDisabled(i) ? -1 : 0}
               aria-label={handleLabel}
               aria-orientation={vertical ? 'horizontal' : 'vertical'}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(initial[i])}
+              aria-disabled={handleDisabled(i) || undefined}
               onPointerDown={onPointerDown(i)}
               onKeyDown={onKeyDown(i)}
             />
