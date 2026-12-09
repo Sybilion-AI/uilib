@@ -50,13 +50,15 @@
     &::after
       display none
 
+  // The hit area leans into the following pane, so the scrollbar at the end of
+  // the pane before it stays grabbable: 2px before the edge, 6px after.
   &::before
     content ''
     position absolute
     top 0
     bottom 0
-    left -6px
-    width 12px
+    inset-inline-start -2px
+    width 8px
 
   &::after
     content ''
@@ -84,12 +86,13 @@
   cursor row-resize
 
   &::before
-    top -6px
+    top -2px
     bottom auto
+    inset-inline-start 0
     left 0
     right 0
     width auto
-    height 12px
+    height 8px
 
   &::after
     top -0.5px
