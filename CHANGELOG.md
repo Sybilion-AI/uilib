@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.9.0](https://github.com/Sybilion-AI/uilib/compare/v1.8.13...v1.9.0) (2026-12-09)
+
+
+### Features
+
+* **Resizer:** px and auto pane sizes, kept splits (ENG-2494) ([#33](https://github.com/Sybilion-AI/uilib/issues/33)) ([249ac33](https://github.com/Sybilion-AI/uilib/commit/249ac33347f7393050009ff13884fcc4201bb1f8)), closes [#32](https://github.com/Sybilion-AI/uilib/issues/32)
+* **Resizer:** split panes with drag handles, from @homecode/ui (ENG-2494) ([#32](https://github.com/Sybilion-AI/uilib/issues/32)) ([ec04808](https://github.com/Sybilion-AI/uilib/commit/ec04808d7e82096d0f273ef7289811a2f006482b))
+
 ### [1.8.13](https://github.com/Sybilion-AI/uilib/compare/v1.8.12...v1.8.13) (2026-12-08)
 
 
