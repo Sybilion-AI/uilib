@@ -25,7 +25,7 @@
   &.variant-default
     padding-top 11px
     padding-bottom 11px
-    border-radius var(--radius-control, 16px)
+    border-radius var(--radius-control-md, 16px)
     box-shadow 0 0 0 1px var(--border)
 
     &[aria-invalid="true"]
@@ -36,22 +36,25 @@
     &:focus-visible
       box-shadow none
 
-  // Pill corners; after the variant rules so it overrides their radius
-  &.round
-    border-radius 100px
-
   // Heights shared with Button, Select and Toggle (ENG-2766).
   &.size-sm
     height var(--control-h-sm, 32px)
     font-size var(--text-xs)
+    border-radius var(--radius-control-sm, 12px)
 
   &.size-md
     height var(--control-h-md, 40px)
     font-size var(--text-sm)
+    border-radius var(--radius-control-md, 16px)
 
   &.size-lg
     height var(--control-h-lg, 48px)
     font-size var(--text-base)
+    border-radius var(--radius-control-lg, 20px)
+
+  // Pill corners; after the size rules so it overrides their corner
+  &.round
+    border-radius 100px
 
   &:placeholder
     color var(--muted-foreground)

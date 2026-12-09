@@ -31,16 +31,20 @@ const token = (name: string) =>
   tokens.match(new RegExp(`${name}: ([^;]+);`))?.[1];
 
 describe('control sizes', () => {
-  it('defines one height scale and one corner', () => {
+  it('defines one height scale and one corner scale', () => {
     expect(token('--control-h-xs')).toBe('28px');
     expect(token('--control-h-sm')).toBe('32px');
     expect(token('--control-h-md')).toBe('40px');
     expect(token('--control-h-lg')).toBe('48px');
-    expect(token('--radius-control')).toBe('16px');
+    expect(token('--radius-control-sm')).toBe('12px');
+    expect(token('--radius-control-md')).toBe('16px');
+    expect(token('--radius-control-lg')).toBe('20px');
   });
 
   const H = { xs: '28px', sm: '32px', md: '40px', lg: '48px' } as const;
-  const corner = 'var(--radius-control, 16px)';
+  const R = { xs: '12px', sm: '12px', md: '16px', lg: '20px' } as const;
+  const corner = (s: keyof typeof R) =>
+    `var(--radius-control-${s === 'xs' ? 'sm' : s}, ${R[s]})`;
   const sizes = ['sm', 'md', 'lg'] as const;
   const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
   const controls: [string, string, (s: string) => string][] = [
@@ -66,24 +70,34 @@ describe('control sizes', () => {
     );
   });
 
-  it.each(controls)('%s has the shared corner on every size', (_, file, sel) => {
+  it.each(controls)('%s has the corner of its size', (_, file, sel) => {
     const css = compile(file);
     for (const s of sizes) {
-      const radii = decls(css, sel(s), 'border-radius');
-      // A size rule sets the shared corner or none (the base rule has it).
-      for (const r of radii) expect(r).toBe(corner);
+      expect(decls(css, sel(s), 'border-radius').at(-1)).toBe(corner(s));
     }
-    expect(css).toContain(`border-radius: ${corner}`);
   });
 
-  it('gives a bordered Input the shared corner', () => {
-    const css = compile('Input/Input.styl');
-    expect(decls(css, '.root.variant-default', 'border-radius').at(-1)).toBe(corner);
+  it('Select xs has the sm corner', () => {
+    const css = compile('Select/Select.styl');
+    expect(decls(css, '[data-size="xs"]', 'border-radius').at(-1)).toBe(corner('xs'));
   });
 
-  it('gives a ToggleGroup item the shared corner, picked or not', () => {
+  it.each([
+    ['Button', 'Button/Button.styl', '.round', '.sizeLg {'],
+    ['Input', 'Input/Input.styl', '.root.round', '.root.size-lg {'],
+  ])('%s round is a pill, after the size rules', (_, file, sel, lg) => {
+    const css = compile(file);
+    expect(decls(css, sel, 'border-radius').at(-1)).toBe('100px');
+    const at = (needle: string) => css.lastIndexOf(needle);
+    expect(at(lg)).toBeGreaterThan(-1);
+    expect(at(`${sel} {`)).toBeGreaterThan(at(lg));
+  });
+
+  it('leaves a ToggleGroup item its Toggle size corner, picked or not', () => {
     const css = compile('ToggleGroup/ToggleGroup.styl');
-    expect(decls(css, '.item', 'border-radius').at(-1)).toBe(corner);
+    expect(css).toMatch(/\.item\s*\{/);
+    expect(css).toMatch(/\.item\[data-state='on'\]\s*\{/);
+    expect(decls(css, '.item', 'border-radius')).toEqual([]);
     expect(decls(css, ".item[data-state='on']", 'border-radius')).toEqual([]);
   });
 
