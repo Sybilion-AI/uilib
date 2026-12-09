@@ -11,6 +11,11 @@ import {
 } from 'react';
 
 import {
+  notifyPanelWidthDragEnd,
+  notifyPanelWidthDragStart,
+} from '#uilib/components/ui/SmartTextTruncate/SmartTextTruncate';
+
+import {
   type Size,
   clampPair,
   deserializeSizes,
@@ -225,6 +230,8 @@ export function Resizer({
 
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
+        // Truncated text stays cheap while a pane width changes on every move.
+        notifyPanelWidthDragStart();
         const pos = vertical ? ev.clientY : ev.clientX;
         moveBoundary(index, start[index] + (pos - startPos), start);
       };
@@ -241,6 +248,7 @@ export function Resizer({
         root.classList.remove(S.dragging);
         handle.removeAttribute('data-active');
         document.body.style.userSelect = prevUserSelect;
+        notifyPanelWidthDragEnd();
         stopDragRef.current = null;
       };
 
