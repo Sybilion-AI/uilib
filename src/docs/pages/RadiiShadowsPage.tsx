@@ -24,6 +24,7 @@ const RADIUS_SEMANTIC = [
   { token: '--radius-button', px: '10px' },
   { token: '--radius-card', px: '12px' },
   { token: '--radius-input', px: '10px' },
+  { token: '--radius-control', px: '16px' },
 ];
 
 const SHADOWS = [

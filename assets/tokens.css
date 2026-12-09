@@ -134,6 +134,14 @@
   --radius-card: 12px;
   --radius-input: 10px;
 
+  /* one height scale and one corner for every control: Button, Input,
+     Select, Toggle (ENG-2766). `round` still makes a pill. */
+  --radius-control: 16px;
+  --control-h-xs: 28px;
+  --control-h-sm: 32px;
+  --control-h-md: 40px;
+  --control-h-lg: 48px;
+
   /* design-system shadows */
   --shadow-0: none;
   --shadow-1: 0 1px 0 rgba(36, 40, 41, 0.04);
