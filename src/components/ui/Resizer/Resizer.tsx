@@ -263,7 +263,11 @@ export function Resizer({
   // The saved split is read when the layout changes (with rememberKey: the
   // panes' kinds; without: their count); new `sizes` for the same layout
   // apply as given.
-  const loadedRef = useRef<{ key: string; sizes: string } | null>(null);
+  const loadedRef = useRef<{
+    key: string;
+    sizes: string[];
+    origIndex: number[];
+  } | null>(null);
   /** The px the person gave each px pane, by its index in `content`; kept while panes come and go. */
   const pxByOrigRef = useRef(new Map<number, number>());
   useIsomorphicLayoutEffect(() => {
@@ -274,8 +278,13 @@ export function Resizer({
     // Without a saved split, a swapped pane keeps the split by position.
     const loadKey = rememberKey ? `${rememberKey}:${layoutKey}` : `:${count}`;
     const last = loadedRef.current;
-    // New `sizes` from the props (by value) start over from them.
-    if (last && last.sizes !== sizesKey) pxByOrigRef.current.clear();
+    const rawSizes = (sizes ?? []).map(String);
+    // New `sizes` from the props (by value, for panes shown before and now)
+    // start over from them; a pane appearing or a hidden pane's entry is no change.
+    const sizesChanged =
+      !!last &&
+      origIndex.some(i => last.origIndex.includes(i) && last.sizes[i] !== rawSizes[i]);
+    if (sizesChanged) pxByOrigRef.current.clear();
     // A px pane that stays (a widened sidebar) keeps the person's width
     // when another pane is shown, hidden or swapped.
     const withKeptPx = (sizes: Size[]) =>
@@ -284,9 +293,12 @@ export function Resizer({
         return size.kind === 'px' && kept !== undefined ? { kind: 'px', value: kept } : size;
       });
     if (last?.key !== loadKey) {
-      chosenRef.current =
-        loadRemembered(rememberKey, layoutKey, initial) ?? withKeptPx(initial);
-    } else if (last.sizes !== sizesKey) {
+      // The latest width the person gave a px pane wins over a layout's
+      // older save, so a sidebar keeps its width as panels open and close.
+      chosenRef.current = withKeptPx(
+        loadRemembered(rememberKey, layoutKey, initial) ?? initial,
+      );
+    } else if (sizesChanged) {
       // Same layout, new sizes: they apply as given.
       chosenRef.current = initial;
     } else if (
@@ -298,16 +310,23 @@ export function Resizer({
     }
     // Otherwise (a swap of panes of the same kinds, or StrictMode's second
     // run) the split stays as it is.
-    loadedRef.current = { key: loadKey, sizes: sizesKey };
+    loadedRef.current = { key: loadKey, sizes: rawSizes, origIndex };
+    // What is shown now is what a later layout keeps (a saved width included).
+    chosenRef.current.forEach((size, i) => {
+      if (size.kind === 'px') pxByOrigRef.current.set(origIndex[i], size.value);
+    });
     draw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, rememberKey, layoutKey]);
 
   // New mins or direction, a resized container or auto pane: fit the chosen
   // sizes again, so the person's split comes back when there is room.
+  const verticalRef = useRef(vertical);
   useIsomorphicLayoutEffect(() => {
-    // A drag measured in the old direction would land on the wrong axis.
-    stopDragRef.current?.();
+    // A drag measured in the old direction would land on the wrong axis;
+    // other changes redraw and the drag carries on.
+    if (verticalRef.current !== vertical) stopDragRef.current?.();
+    verticalRef.current = vertical;
     draw();
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === 'undefined') return;

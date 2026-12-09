@@ -275,6 +275,31 @@ describe('Resizer', () => {
     expect(drag(50)).toBe(drag(1));
   });
 
+  it('a saved px width carries into a layout with another pane shown', () => {
+    window.localStorage.setItem('uilib:resizer:r2:px pct', JSON.stringify(['300px', 100]));
+    const view = (side: boolean) => (
+      <Resizer
+        rememberKey="r2"
+        sizes={['240px', 60, 40]}
+        content={[<b key="nav">Nav</b>, <b key="chat">Chat</b>, side && <b key="side">Side</b>]}
+      />
+    );
+    const { rerender } = render(view(false));
+    expect(size('Nav')).toBe('300px');
+    rerender(view(true));
+    expect(size('Nav')).toBe('300px');
+  });
+
+  it('a hidden pane size change keeps the split', () => {
+    const view = (hidden: number) => (
+      <Resizer sizes={[50, 50, hidden]} content={[<b key="a">A</b>, <b key="b">B</b>, false]} />
+    );
+    const { rerender } = render(view(10));
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    rerender(view(20));
+    expect(grow('A')).toBe(600);
+  });
+
   it('a hidden pane leaves the others their own sizes and mins', () => {
     render(
       <Resizer
