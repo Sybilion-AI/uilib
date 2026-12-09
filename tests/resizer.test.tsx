@@ -212,6 +212,21 @@ describe('Resizer', () => {
     expect(grow('Chat')).toBe(500);
   });
 
+  it('a hidden pane leaves the others their own sizes and mins', () => {
+    render(
+      <Resizer
+        sizes={['240px', 70, 30]}
+        minWidths={['200px', '300px', '200px']}
+        content={[false, <b key="chat">Chat</b>, <b key="side">Side</b>]}
+      />,
+    );
+    expect(paneOf('Chat')).toHaveAttribute('data-size', 'pct');
+    expect(grow('Chat')).toBe(700);
+    const handle = screen.getByRole('separator');
+    fireEvent.keyDown(handle, { key: 'Home' });
+    expect(grow('Chat')).toBe(300);
+  });
+
   it('skips false and null entries', () => {
     render(<Resizer content={[<b key="a">A</b>, false, null]} />);
     expect(screen.queryByRole('separator')).toBeNull();

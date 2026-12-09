@@ -144,9 +144,12 @@ export function Resizer({
   const handlesRef = useRef<(HTMLDivElement | null)[]>([]);
   const stopDragRef = useRef<(() => void) | null>(null);
   // false, null and undefined are no pane (`[nav, showSide && side]`).
-  const items = content.filter(
-    item => item !== null && item !== undefined && typeof item !== 'boolean',
-  );
+  // `sizes` and `minWidths` stay matched to `content` by its own index.
+  const isPane = (item: unknown) =>
+    item !== null && item !== undefined && item !== '' && typeof item !== 'boolean';
+  const origIndex = content.flatMap((item, i) => (isPane(item) ? [i] : []));
+  const items = origIndex.map(i => content[i]);
+  const origKey = origIndex.join(' ');
   const count = items.length;
   const sizesKey = (sizes ?? []).map(String).join(' ');
   const minKey = (minWidths ?? []).map(String).join(' ');
@@ -161,9 +164,9 @@ export function Resizer({
   // Sizes from the props go into the markup, so a server render is laid out
   // before the effects run; remembered sizes replace them on the client.
   const initial = useMemo(
-    () => initialSizes(count, sizes),
+    () => initialSizes(count, origIndex.map(i => sizes?.[i])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [count, sizesKey],
+    [count, sizesKey, origKey],
   );
 
   /** The sizes the person chose (or the props gave); drawn sizes are these fitted to the mins. */
@@ -171,6 +174,8 @@ export function Resizer({
   /** The px each pane was last drawn at. */
   const drawnRef = useRef<number[]>([]);
   const minWidthsRef = useRef(minWidths);
+  const origIndexRef = useRef(origIndex);
+  origIndexRef.current = origIndex;
   minWidthsRef.current = minWidths;
 
   // The content box: flex panes share no padding.
@@ -188,7 +193,7 @@ export function Resizer({
 
   const minsPx = (total: number) =>
     Array.from({ length: count }, (_, i) =>
-      minToPx(minWidthsRef.current?.[i], total),
+      minToPx(minWidthsRef.current?.[origIndexRef.current[i]], total),
     );
 
   // Only auto panes are measured: the others' sizes are known.
@@ -290,7 +295,7 @@ export function Resizer({
     return () => ro.disconnect();
     // A pane swapped for another (new key) mounts with the props' size: redraw it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minKey, vertical, initial, paneKeys]);
+  }, [minKey, vertical, initial, paneKeys, origKey]);
 
   // A drag still running when the component unmounts.
   useEffect(() => () => stopDragRef.current?.(), []);
@@ -353,6 +358,7 @@ export function Resizer({
       let startPos = vertical ? e.clientY : e.clientX;
       let start = drawnRef.current.slice();
       let startTotal = totalPx();
+      let lastPos = startPos;
 
       // Attributes React does not own, so a className change mid-drag keeps them.
       root.setAttribute('data-dragging', '');
@@ -375,9 +381,11 @@ export function Resizer({
         ) {
           draw(total);
           start = drawnRef.current.slice();
-          startPos = pos;
+          // From the last applied position, so this move still counts.
+          startPos = lastPos;
           startTotal = total;
         }
+        lastPos = pos;
         if (moveBoundary(index, start[index] + sign * (pos - startPos), start, total)) {
           // Truncated text stays cheap while a pane width changes on every move.
           if (!changed) beginPanelDrag();
