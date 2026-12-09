@@ -130,7 +130,7 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-button: 10px;
+  --radius-button: var(--radius-control);
   --radius-card: 12px;
   --radius-input: 10px;
 

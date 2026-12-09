@@ -1,4 +1,4 @@
-Corners are small and square-biased: the scale runs from 0 to 12px, with semantic aliases for cards and popovers. Controls (Button, Input, Select, Toggle) share one 16px corner, --radius-control, and one height scale, --control-h-sm / -md / -lg (32, 40, 48px). Elevation is restrained — three slate-tinted shadows that separate surfaces without floating them.
+Corners are small and square-biased: the scale runs from 0 to 12px, with semantic aliases for cards and popovers. Controls (Button, Input, Select, Toggle) share one 16px corner, --radius-control, and one height scale, --control-h-sm / -md / -lg (32, 40, 48px), plus --control-h-xs (28px) for Select's xs. --radius-button is an alias of --radius-control. Elevation is restrained — three slate-tinted shadows that separate surfaces without floating them.
 
 ## When to use
 
