@@ -213,6 +213,8 @@ export function Resizer({
   /** The px each pane was last drawn at. */
   const drawnRef = useRef<number[]>([]);
   const minWidthsRef = useRef(minWidths);
+  const minKeyRef = useRef(minKey);
+  minKeyRef.current = minKey;
   const origIndexRef = useRef(origIndex);
   origIndexRef.current = origIndex;
   minWidthsRef.current = minWidths;
@@ -300,7 +302,8 @@ export function Resizer({
   // apply as given.
   const loadedRef = useRef<{
     key: string;
-    sizes: string[];
+    storeKey: string | undefined;
+    sizes: ResizerProps['sizes'];
     origIndex: number[];
   } | null>(null);
   /** The px the person gave each px pane, by its index in `content`; kept while panes come and go. */
@@ -314,16 +317,18 @@ export function Resizer({
     const loadKey = storeKey ? `${storeKey}:${layoutKey}` : `:${count}`;
     const last = loadedRef.current;
     // First load (or a new key): the kept widths come from storage.
-    if (!last || !last.key.startsWith(`${storeKey ?? ''}:`)) {
+    if (!last || last.storeKey !== storeKey) {
       pxByOrigRef.current = loadRememberedPx(storeKey);
     }
-    const rawSizes = (sizes ?? []).map(String);
     // New `sizes` from the props (by value, for panes shown before and now)
     // start over from them; a pane appearing or a hidden pane's entry is no change.
-    const sizesChanged =
-      !!last &&
-      origIndex.some(i => last.origIndex.includes(i) && last.sizes[i] !== rawSizes[i]);
-    if (sizesChanged) pxByOrigRef.current.clear();
+    const changedPanes = last
+      ? origIndex.filter(
+          i => last.origIndex.includes(i) && String(last.sizes?.[i]) !== String(sizes?.[i]),
+        )
+      : [];
+    const sizesChanged = changedPanes.length > 0;
+    changedPanes.forEach(i => pxByOrigRef.current.delete(i));
     // A px pane that stays (a widened sidebar) keeps the person's width
     // when another pane is shown, hidden or swapped.
     const withKeptPx = (sizes: Size[]) =>
@@ -349,7 +354,7 @@ export function Resizer({
     }
     // Otherwise (a swap of panes of the same kinds, or StrictMode's second
     // run) the split stays as it is.
-    loadedRef.current = { key: loadKey, sizes: rawSizes, origIndex };
+    loadedRef.current = { key: loadKey, storeKey, sizes: sizes?.slice(), origIndex };
     // What is shown now is what a later layout keeps (a saved width included).
     chosenRef.current.forEach((size, i) => {
       if (size.kind === 'px') pxByOrigRef.current.set(origIndex[i], size.value);
@@ -455,6 +460,7 @@ export function Resizer({
       // One snapshot per drag: every move works from it, so the result does
       // not depend on how many pointer events arrive.
       let from = chosenRef.current;
+      let startMins = minKeyRef.current;
 
       // Attributes React does not own, so a className change mid-drag keeps them.
       root.setAttribute('data-dragging', '');
@@ -470,13 +476,18 @@ export function Resizer({
         // is drawn now, keeping the pointer's offset (overshoot included).
         const autoSum = (d: number[]) =>
           d.reduce((acc, n, i) => acc + (chosenRef.current[i]?.kind === 'auto' ? n : 0), 0);
-        if (total !== startTotal || Math.abs(autoSum(drawnRef.current) - autoSum(start)) > 0.5) {
+        if (
+          total !== startTotal ||
+          minKeyRef.current !== startMins ||
+          Math.abs(autoSum(drawnRef.current) - autoSum(start)) > 0.5
+        ) {
           const target = start[index] + sign * (pos - startPos);
           draw(total);
           start = drawnRef.current.slice();
           from = chosenRef.current;
           startPos = pos - sign * (target - start[index]);
           startTotal = total;
+          startMins = minKeyRef.current;
         }
         if (moveBoundary(index, start[index] + sign * (pos - startPos), start, total, from)) {
           // Truncated text stays cheap while a pane width changes on every move.

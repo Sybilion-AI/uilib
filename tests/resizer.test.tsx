@@ -341,6 +341,24 @@ describe('Resizer', () => {
     expect(size('Pane 1')).toBe('300px');
   });
 
+  it('switching a column to a row keeps the row\'s own widths', () => {
+    const view = (vertical: boolean) => (
+      <Resizer vertical={vertical} rememberKey="sw" sizes={['240px', 50]} content={panes(2)} />
+    );
+    const { rerender } = render(view(true));
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowUp', shiftKey: true });
+    expect(size('Pane 1')).not.toBe('240px');
+    rerender(view(false));
+    expect(size('Pane 1')).toBe('240px');
+  });
+
+  it('the same sizes written differently are no change', () => {
+    const { rerender } = render(<Resizer sizes={[60, undefined]} content={panes(2)} />);
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight', shiftKey: true });
+    rerender(<Resizer sizes={[60]} content={panes(2)} />);
+    expect(grow('Pane 1')).toBe(700);
+  });
+
   it('a hidden pane leaves the others their own sizes and mins', () => {
     render(
       <Resizer
