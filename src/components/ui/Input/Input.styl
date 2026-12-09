@@ -25,7 +25,7 @@
   &.variant-default
     padding-top 11px
     padding-bottom 11px
-    border-radius var(--radius-control)
+    border-radius var(--radius-control, 16px)
     box-shadow 0 0 0 1px var(--border)
 
     &[aria-invalid="true"]
@@ -42,15 +42,15 @@
 
   // Heights shared with Button, Select and Toggle (ENG-2766).
   &.size-sm
-    height var(--control-h-sm)
+    height var(--control-h-sm, 32px)
     font-size var(--text-xs)
 
   &.size-md
-    height var(--control-h-md)
+    height var(--control-h-md, 40px)
     font-size var(--text-sm)
 
   &.size-lg
-    height var(--control-h-lg)
+    height var(--control-h-lg, 48px)
     font-size var(--text-base)
 
   &:placeholder
