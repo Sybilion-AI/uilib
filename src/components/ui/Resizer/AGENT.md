@@ -3,14 +3,14 @@ Resizer lays out panes side by side (or stacked with `vertical`) with a drag han
 ## When to use
 
 - To let people share space between adjacent panels: a navigation column and the page, a conversation and its side panel.
-- When the split should persist between visits: pass `rememberKey`.
+- When the split should persist between visits: pass `rememberKey` (one saved split per pane count, so showing or hiding a pane keeps each layout's own).
 
 ## How to use
 
 - `content` is the list of panes, in order.
 - `sizes` gives each pane's starting size:
   - a number or `"40%"`: a share of the space left by the px and `auto` panes; missing ones share what the given ones leave, and the % panes always total 100.
-  - `"280px"`: the pane keeps that width when the container resizes (a sidebar).
+  - `"280px"`: the pane keeps that width when the container resizes (a sidebar). When space runs short, % panes give way before px panes. With no % pane, the last px pane fills the rest.
   - `"auto"`: the pane takes its content's size and the handles beside it do not move.
 - `minWidths` keeps each pane at a minimum along the resize axis: a number or `"20%"` is percent of the container, `"200px"` is pixels. Other units are ignored. Both neighbours' mins hold while dragging; when the container grows again the chosen split comes back.
 - Handles are focusable separators: arrow keys move the boundary by 1% of the container (Shift: 10%), Home and End to either limit; `aria-valuenow`, `aria-valuemin` and `aria-valuemax` are the pane's share of its pair.

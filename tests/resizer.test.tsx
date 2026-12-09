@@ -116,7 +116,7 @@ describe('Resizer', () => {
       <Resizer rememberKey="t" sizes={['300px', 100]} content={panes(2)} />,
     );
     fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
-    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:t')!)).toEqual(['310px', 100]);
+    expect(JSON.parse(window.localStorage.getItem('uilib:resizer:t:2')!)).toEqual(['310px', 100]);
     unmount();
 
     render(<Resizer rememberKey="t" sizes={['300px', 100]} content={panes(2)} />);
@@ -124,10 +124,10 @@ describe('Resizer', () => {
   });
 
   it('ignores remembered sizes of another shape', () => {
-    window.localStorage.setItem('uilib:resizer:t', JSON.stringify([10, 20, 70]));
+    window.localStorage.setItem('uilib:resizer:t:2', JSON.stringify(['20px', 80]));
     render(<Resizer rememberKey="t" content={panes(2)} />);
     expect(grow('Pane 1')).toBe(500);
-    window.localStorage.setItem('uilib:resizer:u', JSON.stringify([60, 40]));
+    window.localStorage.setItem('uilib:resizer:u:2', JSON.stringify([60, 40]));
     render(<Resizer rememberKey="u" sizes={['300px']} content={panes(2).map((p, i) => <b key={i}>{`X${i}`}</b>)} />);
     expect(paneOf('X0').style.getPropertyValue('--size')).toBe('300px');
   });

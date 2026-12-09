@@ -38,10 +38,14 @@ const KEY_STEP_LARGE = 10;
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
+/** One saved split per pane count, so showing a pane does not lose the other layout's. */
+const storageKey = (rememberKey: string, count: number) =>
+  `${LS_PREFIX}${rememberKey}:${count}`;
+
 function loadRemembered(rememberKey: string | undefined, kinds: Size[]) {
   if (!rememberKey || typeof window === 'undefined') return null;
   try {
-    const raw = window.localStorage.getItem(`${LS_PREFIX}${rememberKey}`);
+    const raw = window.localStorage.getItem(storageKey(rememberKey, kinds.length));
     return raw ? deserializeSizes(JSON.parse(raw), kinds) : null;
   } catch {
     return null;
@@ -51,7 +55,7 @@ function loadRemembered(rememberKey: string | undefined, kinds: Size[]) {
 function saveRemembered(rememberKey: string, sizes: Size[]) {
   try {
     window.localStorage.setItem(
-      `${LS_PREFIX}${rememberKey}`,
+      storageKey(rememberKey, sizes.length),
       JSON.stringify(serializeSizes(sizes)),
     );
   } catch {
@@ -68,6 +72,20 @@ function paneVars(size: Size, drawnPx?: number): CSSProperties {
     return { '--grow': String(round(size.value)) } as CSSProperties;
   }
   return {};
+}
+
+/** A handle's value before layout: its pane's share of the pair, from the % sizes. */
+function initialAria(initial: Size[], i: number) {
+  const a = initial[i];
+  const b = initial[i + 1];
+  if (a?.kind !== 'pct' || b?.kind !== 'pct' || a.value + b.value <= 0) {
+    return {};
+  }
+  return {
+    'aria-valuenow': Math.round((a.value / (a.value + b.value)) * 100),
+    'aria-valuemin': 0,
+    'aria-valuemax': 100,
+  };
 }
 
 export function Resizer({
@@ -113,9 +131,10 @@ export function Resizer({
       minToPx(minWidthsRef.current?.[i], total),
     );
 
+  // Only auto panes are measured: the others' sizes are known.
   const autoPx = () =>
-    panesRef.current.map(el => {
-      if (!el) return 0;
+    panesRef.current.map((el, i) => {
+      if (!el || chosenRef.current[i]?.kind !== 'auto') return 0;
       const r = el.getBoundingClientRect();
       return vertical ? r.height : r.width;
     });
@@ -203,10 +222,11 @@ export function Resizer({
     if (left == null) return;
     chosenRef.current = movePair(
       chosenRef.current,
-      start,
       index,
       left,
       combined - left,
+      total,
+      autoPx(),
     );
     draw();
   };
@@ -234,10 +254,12 @@ export function Resizer({
       let moved = false;
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
+        const pos = vertical ? ev.clientY : ev.clientX;
+        // A press without a move changes nothing (and saves nothing).
+        if (!moved && pos === startPos) return;
         // Truncated text stays cheap while a pane width changes on every move.
         if (!moved) notifyPanelWidthDragStart();
         moved = true;
-        const pos = vertical ? ev.clientY : ev.clientX;
         moveBoundary(index, start[index] + (pos - startPos), start);
       };
 
@@ -322,6 +344,7 @@ export function Resizer({
               aria-label={handleLabel}
               aria-orientation={vertical ? 'horizontal' : 'vertical'}
               aria-disabled={handleDisabled(i) || undefined}
+              {...initialAria(initial, i)}
               onPointerDown={onPointerDown(i)}
               onKeyDown={onKeyDown(i)}
             />

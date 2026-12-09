@@ -66,6 +66,10 @@ describe('initialSizes', () => {
     expect(initialSizes(3, [60, 60])).toEqual([pct(50), pct(50), pct(0)]);
   });
 
+  test('with no % pane, the last px pane fills', () => {
+    expect(initialSizes(2, ['200px', '300px'])).toEqual([px(200), pct(100)]);
+  });
+
   test('keeps px and auto panes', () => {
     expect(initialSizes(3, ['auto', '240px'])).toEqual([auto, px(240), pct(100)]);
   });
@@ -73,7 +77,10 @@ describe('initialSizes', () => {
 
 describe('fitPx', () => {
   test('grows a pane up to its min by taking slack from others', () => {
-    expect(fitPx([100, 500, 400], [200, 100, 100], 1000)).toEqual([200, 400, 400]);
+    // 100 missing, taken in proportion to the room (400 and 300).
+    fitPx([100, 500, 400], [200, 100, 100], 1000).forEach((n, i) =>
+      expect(n).toBeCloseTo([200, 442.857, 357.143][i], 2),
+    );
   });
 
   test('uses unused space before taking from other panes', () => {
@@ -85,6 +92,10 @@ describe('fitPx', () => {
     const [a, b] = fitPx([600, 600], [200, 400], 1000);
     expect(a).toBeCloseTo(466.667, 2);
     expect(b).toBeCloseTo(533.333, 2);
+  });
+
+  test('takes from % panes before px panes', () => {
+    expect(fitPx([200, 700, 100], [0, 0, 300], 1000, [false, true, true])).toEqual([200, 500, 300]);
   });
 
   test('scales mins that do not fit', () => {
@@ -112,15 +123,23 @@ describe('layoutPx', () => {
 
 describe('movePair', () => {
   test('changes only the pair; other panes keep their chosen size', () => {
-    // The px pane is squeezed to 100 on screen but stays 400 when chosen.
+    // The px pane is squeezed on screen but stays 400 when chosen.
     const chosen = [px(400), pct(50), pct(50)];
-    expect(movePair(chosen, [100, 300, 300], 1, 350, 250)).toEqual([px(400), pct(58.3333), pct(41.6667)]);
+    expect(movePair(chosen, 1, 350, 250, 1000)).toEqual([px(400), pct(58.3333), pct(41.6667)]);
+  });
+
+  test('a % pane outside the pair keeps its weight', () => {
+    const chosen = [pct(80), pct(10), pct(10)];
+    // Drawn 800 / 100 / 100; the first handle moves 100 to the left.
+    const next = movePair(chosen, 0, 700, 200, 1000);
+    expect(next).toEqual([pct(70), pct(20), pct(10)]);
+    layoutPx(next, 2000, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([1400, 400, 200][i], 2));
   });
 
   test('a px pane next to a % pane: the other % panes keep their px', () => {
     const chosen = [px(200), pct(50), pct(50)];
     // Sidebar 200 -> 300 takes 100 from the chat; the side panel stays 400.
-    const next = movePair(chosen, [200, 400, 400], 0, 300, 300);
+    const next = movePair(chosen, 0, 300, 300, 1000);
     expect(next[0]).toEqual(px(300));
     layoutPx(next, 1000, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([300, 300, 400][i], 2));
   });

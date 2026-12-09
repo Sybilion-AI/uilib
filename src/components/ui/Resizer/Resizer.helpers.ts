@@ -68,50 +68,68 @@ export function initialSizes(
   const rest = 100 - givenPct;
   // Missing panes share what the given ones leave; nothing when they leave nothing.
   const fill = pctPanes === 0 ? 100 / Math.max(missing, 1) : Math.max(rest, 0) / Math.max(missing, 1);
-  return normalizePct(
-    parsed.map(s => s ?? { kind: 'pct', value: fill }),
-  );
+  const out = parsed.map((s): Size => s ?? { kind: 'pct', value: fill });
+  // With no % pane nothing would fill the container: the last px pane does.
+  if (!out.some(s => s.kind === 'pct')) {
+    const last = out.map(s => s.kind).lastIndexOf('px');
+    if (last >= 0) out[last] = { kind: 'pct', value: 100 };
+  }
+  return normalizePct(out);
+}
+
+/** Takes up to `amount` from the `panes`, in proportion to their room above the min; returns what is still missing. */
+function takeRoom(next: number[], mins: number[], panes: number[], amount: number) {
+  if (amount <= 0) return 0;
+  const room = panes.map(i => Math.max(next[i] - mins[i], 0));
+  const roomSum = room.reduce((sum, n) => sum + n, 0);
+  if (roomSum <= 0) return amount;
+  const take = Math.min(amount, roomSum);
+  panes.forEach((i, k) => {
+    next[i] -= (room[k] / roomSum) * take;
+  });
+  return amount - take;
 }
 
 /**
- * Fits sizes (px) into `total`: grows a pane below its min by taking slack
- * from the others, shrinks the panes above their mins when the sum is over
- * `total`, and scales the mins when they alone do not fit.
+ * Fits sizes (px) into `total`. Space for a pane below its min, or to bring
+ * the sum down to `total`, comes from unused space first, then from the
+ * panes of `giveFirst` (the % panes), then from the rest (the px panes), each
+ * in proportion to its room above its min. Mins that alone do not fit are
+ * scaled down.
  */
-export function fitPx(sizes: number[], mins: number[], total: number) {
+export function fitPx(
+  sizes: number[],
+  mins: number[],
+  total: number,
+  giveFirst: boolean[] = sizes.map(() => true),
+) {
   const minSum = mins.reduce((sum, n) => sum + n, 0);
   if (minSum >= total) {
-    return minSum > 0 ? mins.map(n => (n / minSum) * Math.max(total, 0)) : sizes.map(() => 0);
+    return minSum > 0
+      ? mins.map(n => (n / minSum) * Math.max(total, 0))
+      : sizes.map(() => 0);
   }
 
   const next = sizes.map(n => Math.max(n, 0));
-  let spare = Math.max(total - next.reduce((sum, n) => sum + n, 0), 0);
+  const first = next.map((_, i) => i).filter(i => giveFirst[i]);
+  const then = next.map((_, i) => i).filter(i => !giveFirst[i]);
+  const take = (amount: number, except: number) => {
+    const without = (list: number[]) => list.filter(i => i !== except);
+    const rest = takeRoom(next, mins, without(first), amount);
+    return takeRoom(next, mins, without(then), rest);
+  };
+
   for (let i = 0; i < next.length; i++) {
     const deficit = mins[i] - next[i];
     if (deficit <= 0) continue;
-    // Unused space first, then slack from the other panes.
+    const spare = Math.max(total - next.reduce((sum, n) => sum + n, 0), 0);
     const fromSpare = Math.min(spare, deficit);
-    spare -= fromSpare;
-    let need = deficit - fromSpare;
-    for (let j = 0; j < next.length && need > 0; j++) {
-      if (j === i) continue;
-      const slack = next[j] - mins[j];
-      if (slack <= 0) continue;
-      const take = Math.min(slack, need);
-      next[j] -= take;
-      need -= take;
-    }
-    next[i] += deficit - need;
+    const missing = take(deficit - fromSpare, i);
+    next[i] += deficit - missing;
   }
 
   const over = next.reduce((sum, n) => sum + n, 0) - total;
-  if (over > 0) {
-    const slack = next.map((n, i) => Math.max(n - mins[i], 0));
-    const slackSum = slack.reduce((sum, n) => sum + n, 0);
-    if (slackSum > 0) {
-      return next.map((n, i) => n - (slack[i] / slackSum) * Math.min(over, slackSum));
-    }
-  }
+  if (over > 0) take(over, -1);
   return next;
 }
 
@@ -140,6 +158,7 @@ export function layoutPx(
     movable.map(i => raw[i]),
     movable.map(i => minsPx[i] ?? 0),
     Math.max(totalPx - fixed, 0),
+    movable.map(i => sizes[i].kind === 'pct'),
   );
   const out = raw.slice();
   movable.forEach((i, k) => {
@@ -149,43 +168,57 @@ export function layoutPx(
 }
 
 /**
- * Chosen sizes after the boundary between `index` and `index + 1` moved to
- * `leftPx` / `rightPx`: the pair takes its new sizes, every other pane keeps
- * the size the person chose.
+ * Chosen sizes after the boundary between `index` and `index + 1` moved so
+ * the pair is drawn at `leftPx` / `rightPx` in a container of `totalPx`
+ * (auto panes at `autoPx`). The pair takes its new sizes; every other pane
+ * keeps the size the person chose: px panes their px, % panes their weight.
  */
 export function movePair(
   chosen: Size[],
-  drawn: number[],
   index: number,
   leftPx: number,
   rightPx: number,
+  totalPx: number,
+  autoPx: number[] = [],
 ): Size[] {
   const target = new Map([
     [index, leftPx],
     [index + 1, rightPx],
   ]);
-  const pair = [index, index + 1];
-  const pairPct = pair.filter(i => chosen[i]?.kind === 'pct');
-  const others = chosen
-    .map((s, i) => (s.kind === 'pct' && !target.has(i) ? i : -1))
-    .filter(i => i >= 0);
-  const otherWeight = others.reduce((acc, i) => acc + (chosen[i] as { value: number }).value, 0);
-  const otherPx = others.reduce((acc, i) => acc + (drawn[i] ?? 0), 0);
-  const pairWeight = pairPct.reduce((acc, i) => acc + (chosen[i] as { value: number }).value, 0);
-  const pairPx = pairPct.reduce((acc, i) => acc + (target.get(i) ?? 0), 0);
+  const next = chosen.map((s, i): Size =>
+    target.has(i) && s.kind === 'px'
+      ? { kind: 'px', value: round(target.get(i)!) }
+      : s,
+  );
 
-  const next = chosen.map((s, i): Size => {
-    if (!target.has(i) || s.kind === 'auto') return s;
-    const px = target.get(i)!;
-    if (s.kind === 'px') return { kind: 'px', value: round(px) };
-    // A % pane: px per unit of weight from the other % panes, which keep
-    // theirs; with none, the pair's own weight split by the new px.
-    if (otherPx > 0 && otherWeight > 0) {
-      return { kind: 'pct', value: (px * otherWeight) / otherPx };
-    }
-    const weight = pairWeight > 0 ? pairWeight : 100;
-    return { kind: 'pct', value: pairPx > 0 ? (px / pairPx) * weight : weight / pairPct.length };
-  });
+  const pairPct = [index, index + 1].filter(i => next[i]?.kind === 'pct');
+  if (pairPct.length) {
+    const weight = (s: Size) => (s.kind === 'pct' ? s.value : 0);
+    const otherWeight = next.reduce(
+      (acc, s, i) => acc + (target.has(i) ? 0 : weight(s)),
+      0,
+    );
+    const fixed = next.reduce(
+      (acc, s, i) =>
+        acc + (s.kind === 'auto' ? autoPx[i] ?? 0 : s.kind === 'px' ? s.value : 0),
+      0,
+    );
+    // The space the % panes share once the px panes have their new sizes.
+    const free = Math.max(totalPx - fixed, 0);
+    const pairPx = pairPct.reduce((acc, i) => acc + target.get(i)!, 0);
+    // Weight that gives the pair `pairPx` of `free` next to the others' weight.
+    const pairWeight =
+      otherWeight > 0
+        ? free > pairPx
+          ? (pairPx * otherWeight) / (free - pairPx)
+          : otherWeight * 1000
+        : 100;
+    pairPct.forEach(i => {
+      const share = pairPx > 0 ? target.get(i)! / pairPx : 1 / pairPct.length;
+      next[i] = { kind: 'pct', value: pairWeight * share };
+    });
+  }
+
   return normalizePct(next).map(s =>
     s.kind === 'pct' ? { kind: 'pct', value: round(s.value) } : s,
   );
