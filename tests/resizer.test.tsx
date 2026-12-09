@@ -1,3 +1,4 @@
+import React from 'react';
 import { Resizer } from '#uilib/components/ui/Resizer';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -156,6 +157,27 @@ describe('Resizer', () => {
     fireEvent.pointerMove(document, { pointerId: 1, clientX: 100 });
     fireEvent.pointerUp(document, { pointerId: 1 });
     expect(window.localStorage.getItem('uilib:resizer:n:2')).toBeNull();
+  });
+
+  it('keeps a pane mounted when an earlier pane is hidden', () => {
+    let mounts = 0;
+    function Counter() {
+      const [n] = React.useState(() => ++mounts);
+      return <span>Chat {n}</span>;
+    }
+    const { rerender } = render(
+      <Resizer content={[<b key="nav">Nav</b>, <Counter key="chat" />]} />,
+    );
+    rerender(<Resizer content={[<Counter key="chat" />]} />);
+    expect(screen.getByText('Chat 1')).toBeInTheDocument();
+  });
+
+  it('moves the other way in a right-to-left row', () => {
+    const { container } = render(<Resizer sizes={[50, 50]} content={panes(2)} />);
+    // jsdom does not inherit `direction`: set it on the root itself.
+    container.querySelector<HTMLElement>('[data-slot="resizer"]')!.style.direction = 'rtl';
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowRight' });
+    expect(grow('Pane 1')).toBe(490);
   });
 
   it('uses the vertical keys in a column', () => {

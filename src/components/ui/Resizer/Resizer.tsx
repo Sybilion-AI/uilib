@@ -4,6 +4,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   Fragment,
+  isValidElement,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -106,11 +107,17 @@ function endPanelDrag() {
 function initialAria(initial: Size[], i: number) {
   const a = initial[i];
   const b = initial[i + 1];
-  if (a?.kind !== 'pct' || b?.kind !== 'pct' || a.value + b.value <= 0) {
-    return {};
-  }
+  if (!a || !b || a.kind === 'auto' || b.kind === 'auto') return {};
+  // A % pair by its weights; a px pane beside a % pane is not known before
+  // layout, so it starts in the middle.
+  const now =
+    a.kind === 'pct' && b.kind === 'pct' && a.value + b.value > 0
+      ? (a.value / (a.value + b.value)) * 100
+      : a.kind === 'px' && b.kind === 'px' && a.value + b.value > 0
+        ? (a.value / (a.value + b.value)) * 100
+        : 50;
   return {
-    'aria-valuenow': Math.round((a.value / (a.value + b.value)) * 100),
+    'aria-valuenow': Math.round(now),
     'aria-valuemin': 0,
     'aria-valuemax': 100,
   };
@@ -187,7 +194,7 @@ export function Resizer({
   const syncHandles = (total: number) => {
     const drawn = drawnRef.current;
     handlesRef.current.forEach((el, i) => {
-      if (!el) return;
+      if (!el || el.hasAttribute('aria-disabled')) return;
       const combined = (drawn[i] ?? 0) + (drawn[i + 1] ?? 0);
       if (combined <= 0) return;
       const [minLeft, minRight] = pairMins(i, combined, total);
@@ -235,6 +242,8 @@ export function Resizer({
   // New mins or direction, a resized container or auto pane: fit the chosen
   // sizes again, so the person's split comes back when there is room.
   useIsomorphicLayoutEffect(() => {
+    // A drag measured in the old direction would land on the wrong axis.
+    stopDragRef.current?.();
     draw();
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === 'undefined') return;
@@ -282,6 +291,13 @@ export function Resizer({
     return true;
   };
 
+  /** +1, or -1 when a row is laid out right to left. */
+  const dirSign = () => {
+    const root = rootRef.current;
+    if (vertical || !root || typeof getComputedStyle !== 'function') return 1;
+    return getComputedStyle(root).direction === 'rtl' ? -1 : 1;
+  };
+
   const onPointerDown =
     (index: number) => (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0 || isFixed(index) || isFixed(index + 1)) return;
@@ -294,6 +310,7 @@ export function Resizer({
       const pointerId = e.pointerId;
       handle.setPointerCapture?.(pointerId);
 
+      const sign = dirSign();
       let startPos = vertical ? e.clientY : e.clientX;
       let start = drawnRef.current.slice();
       let startTotal = totalPx();
@@ -306,14 +323,20 @@ export function Resizer({
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
         const pos = vertical ? ev.clientY : ev.clientX;
-        // The container resized mid-drag: carry on from what is drawn now.
-        if (totalPx() !== startTotal) {
+        // The container or a pane outside the pair resized mid-drag: carry on
+        // from what is drawn now.
+        const outside = (d: number[]) =>
+          d.reduce((acc, n, i) => acc + (i === index || i === index + 1 ? 0 : n), 0);
+        if (
+          totalPx() !== startTotal ||
+          Math.abs(outside(drawnRef.current) - outside(start)) > 0.5
+        ) {
           draw();
           start = drawnRef.current.slice();
           startPos = pos;
           startTotal = totalPx();
         }
-        if (moveBoundary(index, start[index] + (pos - startPos), start)) {
+        if (moveBoundary(index, start[index] + sign * (pos - startPos), start)) {
           // Truncated text stays cheap while a pane width changes on every move.
           if (!changed) beginPanelDrag();
           changed = true;
@@ -355,12 +378,13 @@ export function Resizer({
       const back = vertical ? 'ArrowUp' : 'ArrowLeft';
       const forward = vertical ? 'ArrowDown' : 'ArrowRight';
       const start = drawnRef.current.slice();
+      const sign = dirSign();
       const step = ((e.shiftKey ? KEY_STEP_LARGE : KEY_STEP) / 100) * totalPx();
       const left = start[index] ?? 0;
 
       let next: number;
-      if (e.key === back) next = left - step;
-      else if (e.key === forward) next = left + step;
+      if (e.key === back) next = left - sign * step;
+      else if (e.key === forward) next = left + sign * step;
       else if (e.key === 'Home') next = 0;
       else if (e.key === 'End') next = left + (start[index + 1] ?? 0);
       else return;
@@ -376,7 +400,8 @@ export function Resizer({
       data-slot="resizer"
     >
       {content.map((item, i) => (
-        <Fragment key={i}>
+        // A pane keyed by its item's key keeps its state when an earlier pane is shown or hidden.
+        <Fragment key={isValidElement(item) && item.key != null ? `k:${item.key}` : `i:${i}`}>
           <div
             ref={el => {
               panesRef.current[i] = el;
