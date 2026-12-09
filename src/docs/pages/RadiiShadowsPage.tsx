@@ -23,7 +23,7 @@ const RADIUS_ALIASES = [
 const RADIUS_SEMANTIC = [
   { token: '--radius-card', px: '12px' },
   { token: '--radius-input', px: '10px' },
-  { token: '--radius-control-sm', px: '6px' },
+  { token: '--radius-control-sm', px: '12px' },
   { token: '--radius-control-md', px: '16px' },
   { token: '--radius-control-lg', px: '20px' },
 ];
