@@ -64,6 +64,22 @@ describe('control sizes', () => {
     }
   });
 
+  const F = { xs: '12px', sm: '13px', md: '14px', lg: '16px' } as const;
+  it.each(controls)('%s takes its text size from the scale', (_, file, sel) => {
+    const css = compile(file);
+    for (const s of sizes) {
+      expect(decls(css, sel(s), 'font-size').at(-1)).toBe(
+        `var(--control-text-${s}, ${F[s]})`,
+      );
+    }
+  });
+
+  it('defines one text scale', () => {
+    for (const [s, px] of Object.entries(F)) {
+      expect(token(`--control-text-${s}`)).toBe(px);
+    }
+  });
+
   it('Select xs takes its height from the scale', () => {
     const css = compile('Select/Select.styl');
     expect(decls(css, '[data-size="xs"]', 'height').at(-1)).toBe(

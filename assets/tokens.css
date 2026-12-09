@@ -139,6 +139,10 @@
   --radius-control-sm: 12px;
   --radius-control-md: 16px;
   --radius-control-lg: 20px;
+  --control-text-xs: 12px;
+  --control-text-sm: 13px;
+  --control-text-md: 14px;
+  --control-text-lg: 16px;
   --control-h-xs: 28px;
   --control-h-sm: 32px;
   --control-h-md: 40px;
