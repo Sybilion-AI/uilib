@@ -125,13 +125,13 @@ describe('movePair', () => {
   test('changes only the pair; other panes keep their chosen size', () => {
     // The px pane is squeezed on screen but stays 400 when chosen.
     const chosen = [px(400), pct(50), pct(50)];
-    expect(movePair(chosen, 1, 350, 250, 1000)).toEqual([px(400), pct(58.3333), pct(41.6667)]);
+    expect(movePair(chosen, 1, 350, 250, [400, 300, 300], 1000)).toEqual([px(400), pct(58.3333), pct(41.6667)]);
   });
 
   test('a % pane outside the pair keeps its weight', () => {
     const chosen = [pct(80), pct(10), pct(10)];
     // Drawn 800 / 100 / 100; the first handle moves 100 to the left.
-    const next = movePair(chosen, 0, 700, 200, 1000);
+    const next = movePair(chosen, 0, 700, 200, [800, 100, 100], 1000);
     expect(next).toEqual([pct(70), pct(20), pct(10)]);
     layoutPx(next, 2000, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([1400, 400, 200][i], 2));
   });
@@ -139,9 +139,20 @@ describe('movePair', () => {
   test('a px pane next to a % pane: the other % panes keep their px', () => {
     const chosen = [px(200), pct(50), pct(50)];
     // Sidebar 200 -> 300 takes 100 from the chat; the side panel stays 400.
-    const next = movePair(chosen, 0, 300, 300, 1000);
+    const next = movePair(chosen, 0, 300, 300, [200, 400, 400], 1000);
     expect(next[0]).toEqual(px(300));
     layoutPx(next, 1000, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([300, 300, 400][i], 2));
+  });
+});
+
+describe('movePair with a squeezed px pane', () => {
+  test('keeps the px pane chosen and no % pane collapses', () => {
+    const chosen = [px(400), pct(30), pct(30), pct(40)];
+    // Pane 4 is held at its 100px min, above its share: the pair lands
+    // close to its targets and pane 4 keeps a real weight.
+    const next = movePair(chosen, 1, 120, 80, [200, 100, 100, 100], 500);
+    expect(next[0]).toEqual(px(400));
+    expect(next[3].kind === 'pct' && next[3].value).toBeGreaterThan(25);
   });
 });
 

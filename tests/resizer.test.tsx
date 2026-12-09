@@ -132,6 +132,12 @@ describe('Resizer', () => {
     expect(paneOf('X0').style.getPropertyValue('--size')).toBe('300px');
   });
 
+  it('a key press at a limit saves nothing', () => {
+    render(<Resizer rememberKey="k" sizes={[30, 70]} minWidths={[30]} content={panes(2)} />);
+    fireEvent.keyDown(screen.getByRole('separator'), { key: 'ArrowLeft' });
+    expect(window.localStorage.getItem('uilib:resizer:k:2')).toBeNull();
+  });
+
   it('uses the vertical keys in a column', () => {
     render(<Resizer vertical sizes={[50, 50]} content={panes(2)} />);
     const handle = screen.getByRole('separator');

@@ -139,18 +139,27 @@ export function Resizer({
       return vertical ? r.height : r.width;
     });
 
+  /** The pair's mins, scaled down like the layout does when they do not fit. */
+  const pairMins = (index: number, combined: number, total: number) => {
+    const mins = minsPx(total);
+    const a = mins[index] ?? 0;
+    const b = mins[index + 1] ?? 0;
+    const scale = a + b > combined && a + b > 0 ? combined / (a + b) : 1;
+    return [a * scale, b * scale];
+  };
+
   /** Each handle reports where it sits in its pair, and the pair's limits, in %. */
   const syncHandles = (total: number) => {
     const drawn = drawnRef.current;
-    const mins = minsPx(total);
     handlesRef.current.forEach((el, i) => {
       if (!el) return;
       const combined = (drawn[i] ?? 0) + (drawn[i + 1] ?? 0);
       if (combined <= 0) return;
+      const [minLeft, minRight] = pairMins(i, combined, total);
       const pct = (n: number) => String(Math.round((n / combined) * 100));
       el.setAttribute('aria-valuenow', pct(drawn[i] ?? 0));
-      el.setAttribute('aria-valuemin', pct(Math.min(mins[i], combined)));
-      el.setAttribute('aria-valuemax', pct(Math.max(combined - mins[i + 1], 0)));
+      el.setAttribute('aria-valuemin', pct(minLeft));
+      el.setAttribute('aria-valuemax', pct(combined - minRight));
     });
   };
 
@@ -179,6 +188,8 @@ export function Resizer({
 
   // New sizes from the props, a new key or pane count: start over from them.
   useIsomorphicLayoutEffect(() => {
+    // A drag of the old layout would save it under the new one.
+    stopDragRef.current?.();
     panesRef.current.length = count;
     handlesRef.current.length = Math.max(count - 1, 0);
     chosenRef.current = loadRemembered(rememberKey, initial) ?? initial;
@@ -214,21 +225,24 @@ export function Resizer({
     initial[i]?.kind === 'auto' || initial[i + 1]?.kind === 'auto';
 
   /** Moves the boundary after pane `index` so the pane before it is `nextLeft` px. */
+  /** Returns whether the boundary moved. */
   const moveBoundary = (index: number, nextLeft: number, start: number[]) => {
     const total = totalPx();
-    const mins = minsPx(total);
     const combined = start[index] + start[index + 1];
-    const left = clampPair(nextLeft, combined, mins[index], mins[index + 1]);
-    if (left == null) return;
+    if (!(combined > 0)) return false;
+    const [minLeft, minRight] = pairMins(index, combined, total);
+    const left = clampPair(nextLeft, combined, minLeft, minRight);
+    if (left == null || Math.abs(left - start[index]) < 0.01) return false;
     chosenRef.current = movePair(
       chosenRef.current,
       index,
       left,
       combined - left,
+      start,
       total,
-      autoPx(),
     );
     draw();
+    return true;
   };
 
   const onPointerDown =
@@ -243,8 +257,9 @@ export function Resizer({
       const pointerId = e.pointerId;
       handle.setPointerCapture?.(pointerId);
 
-      const startPos = vertical ? e.clientY : e.clientX;
-      const start = drawnRef.current.slice();
+      let startPos = vertical ? e.clientY : e.clientX;
+      let start = drawnRef.current.slice();
+      let startTotal = totalPx();
       const prevUserSelect = document.body.style.userSelect;
 
       root.classList.add(S.dragging);
@@ -260,6 +275,12 @@ export function Resizer({
         // Truncated text stays cheap while a pane width changes on every move.
         if (!moved) notifyPanelWidthDragStart();
         moved = true;
+        // The container resized mid-drag: carry on from what is drawn now.
+        if (totalPx() !== startTotal) {
+          start = drawnRef.current.slice();
+          startPos = pos;
+          startTotal = totalPx();
+        }
         moveBoundary(index, start[index] + (pos - startPos), start);
       };
 
@@ -309,8 +330,7 @@ export function Resizer({
       else return;
 
       e.preventDefault();
-      moveBoundary(index, next, start);
-      remember();
+      if (moveBoundary(index, next, start)) remember();
     };
 
   return (

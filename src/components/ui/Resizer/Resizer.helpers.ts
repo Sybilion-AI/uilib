@@ -169,17 +169,19 @@ export function layoutPx(
 
 /**
  * Chosen sizes after the boundary between `index` and `index + 1` moved so
- * the pair is drawn at `leftPx` / `rightPx` in a container of `totalPx`
- * (auto panes at `autoPx`). The pair takes its new sizes; every other pane
- * keeps the size the person chose: px panes their px, % panes their weight.
+ * the pair is drawn at `leftPx` / `rightPx`; `drawn` is what every pane is
+ * drawn at now. The pair takes its new sizes; every other pane keeps the
+ * size the person chose: px panes their px, % panes their weight. When mins
+ * hold other % panes above their share, the pair lands close to, not
+ * exactly on, its targets.
  */
 export function movePair(
   chosen: Size[],
   index: number,
   leftPx: number,
   rightPx: number,
+  drawn: number[],
   totalPx: number,
-  autoPx: number[] = [],
 ): Size[] {
   const target = new Map([
     [index, leftPx],
@@ -194,25 +196,25 @@ export function movePair(
   const pairPct = [index, index + 1].filter(i => next[i]?.kind === 'pct');
   if (pairPct.length) {
     const weight = (s: Size) => (s.kind === 'pct' ? s.value : 0);
-    const otherWeight = next.reduce(
-      (acc, s, i) => acc + (target.has(i) ? 0 : weight(s)),
-      0,
-    );
+    const others = next
+      .map((s, i) => (s.kind === 'pct' && !target.has(i) ? i : -1))
+      .filter(i => i >= 0);
+    const otherWeight = others.reduce((acc, i) => acc + weight(next[i]), 0);
+    // The space the % panes share as drawn, once the pair has its new px.
     const fixed = next.reduce(
       (acc, s, i) =>
-        acc + (s.kind === 'auto' ? autoPx[i] ?? 0 : s.kind === 'px' ? s.value : 0),
+        acc +
+        (s.kind === 'pct' ? 0 : target.has(i) ? target.get(i)! : drawn[i] ?? 0),
       0,
     );
-    // The space the % panes share once the px panes have their new sizes.
     const free = Math.max(totalPx - fixed, 0);
     const pairPx = pairPct.reduce((acc, i) => acc + target.get(i)!, 0);
-    // Weight that gives the pair `pairPx` of `free` next to the others' weight.
+    const othersPx = free - pairPx;
+    // The pair's weight that gives it `pairPx` beside the others' weight.
     const pairWeight =
-      otherWeight > 0
-        ? free > pairPx
-          ? (pairPx * otherWeight) / (free - pairPx)
-          : otherWeight * 1000
-        : 100;
+      otherWeight > 0 && othersPx > 0
+        ? (pairPx * otherWeight) / othersPx
+        : pairPct.reduce((acc, i) => acc + weight(next[i]), 0) || 100;
     pairPct.forEach(i => {
       const share = pairPx > 0 ? target.get(i)! / pairPx : 1 / pairPct.length;
       next[i] = { kind: 'pct', value: pairWeight * share };
