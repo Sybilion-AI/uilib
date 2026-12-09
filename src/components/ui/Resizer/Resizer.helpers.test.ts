@@ -6,10 +6,10 @@ import {
   initialSizes,
   layoutPx,
   minToPx,
+  movePair,
   parseMin,
   parseSize,
   serializeSizes,
-  sizesFromPx,
 } from './Resizer.helpers';
 
 const pct = (value: number): Size => ({ kind: 'pct', value });
@@ -49,6 +49,8 @@ describe('parseSize', () => {
     expect(parseSize('240px')).toEqual(px(240));
     expect(parseSize(30)).toEqual(pct(30));
     expect(parseSize(undefined)).toBeNull();
+    expect(parseSize('0px')).toEqual(px(0));
+    expect(parseSize('0%')).toEqual(pct(0));
   });
 });
 
@@ -61,10 +63,7 @@ describe('initialSizes', () => {
 
   test('scales the % panes to 100', () => {
     expect(initialSizes(2, [30, 30])).toEqual([pct(50), pct(50)]);
-    initialSizes(3, [60, 60]).forEach(s => {
-      expect(s.kind).toBe('pct');
-      expect(s.kind === 'pct' && s.value).toBeCloseTo(100 / 3);
-    });
+    expect(initialSizes(3, [60, 60])).toEqual([pct(50), pct(50), pct(0)]);
   });
 
   test('keeps px and auto panes', () => {
@@ -75,6 +74,10 @@ describe('initialSizes', () => {
 describe('fitPx', () => {
   test('grows a pane up to its min by taking slack from others', () => {
     expect(fitPx([100, 500, 400], [200, 100, 100], 1000)).toEqual([200, 400, 400]);
+  });
+
+  test('uses unused space before taking from other panes', () => {
+    expect(fitPx([100, 300], [200, 0], 1000)).toEqual([200, 300]);
   });
 
   test('shrinks panes above their mins when the sum is over the total', () => {
@@ -107,14 +110,19 @@ describe('layoutPx', () => {
   });
 });
 
-describe('sizesFromPx', () => {
-  test('keeps px panes in px and % panes as their share', () => {
-    expect(sizesFromPx([100, 250, 150, 450], [auto, px(200), pct(25), pct(75)])).toEqual([
-      auto,
-      px(250),
-      pct(25),
-      pct(75),
-    ]);
+describe('movePair', () => {
+  test('changes only the pair; other panes keep their chosen size', () => {
+    // The px pane is squeezed to 100 on screen but stays 400 when chosen.
+    const chosen = [px(400), pct(50), pct(50)];
+    expect(movePair(chosen, [100, 300, 300], 1, 350, 250)).toEqual([px(400), pct(58.3333), pct(41.6667)]);
+  });
+
+  test('a px pane next to a % pane: the other % panes keep their px', () => {
+    const chosen = [px(200), pct(50), pct(50)];
+    // Sidebar 200 -> 300 takes 100 from the chat; the side panel stays 400.
+    const next = movePair(chosen, [200, 400, 400], 0, 300, 300);
+    expect(next[0]).toEqual(px(300));
+    layoutPx(next, 1000, [], [0, 0, 0]).forEach((n, i) => expect(n).toBeCloseTo([300, 300, 400][i], 2));
   });
 });
 

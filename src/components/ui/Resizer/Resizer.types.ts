@@ -11,9 +11,6 @@ export type MinSize = number | `${number}%` | `${number}px`;
  */
 export type PaneSize = MinSize | 'auto';
 
-/** @deprecated Use MinSize. */
-export type SizeValue = MinSize;
-
 export type ResizerProps = {
   /** Column layout (heights) when true; row layout (widths) when false. */
   vertical?: boolean;

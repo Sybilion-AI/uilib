@@ -24,7 +24,7 @@ import {
   minToPx,
   round,
   serializeSizes,
-  sizesFromPx,
+  movePair,
 } from './Resizer.helpers';
 import S from './Resizer.styl';
 import type { ResizerProps } from './Resizer.types';
@@ -201,10 +201,13 @@ export function Resizer({
     const combined = start[index] + start[index + 1];
     const left = clampPair(nextLeft, combined, mins[index], mins[index + 1]);
     if (left == null) return;
-    const px = start.slice();
-    px[index] = left;
-    px[index + 1] = combined - left;
-    chosenRef.current = sizesFromPx(px, chosenRef.current);
+    chosenRef.current = movePair(
+      chosenRef.current,
+      start,
+      index,
+      left,
+      combined - left,
+    );
     draw();
   };
 
@@ -228,10 +231,12 @@ export function Resizer({
       handle.setAttribute('data-active', '');
       document.body.style.userSelect = 'none';
 
+      let moved = false;
       const onMove = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
         // Truncated text stays cheap while a pane width changes on every move.
-        notifyPanelWidthDragStart();
+        if (!moved) notifyPanelWidthDragStart();
+        moved = true;
         const pos = vertical ? ev.clientY : ev.clientX;
         moveBoundary(index, start[index] + (pos - startPos), start);
       };
@@ -248,14 +253,14 @@ export function Resizer({
         root.classList.remove(S.dragging);
         handle.removeAttribute('data-active');
         document.body.style.userSelect = prevUserSelect;
-        notifyPanelWidthDragEnd();
+        if (moved) notifyPanelWidthDragEnd();
         stopDragRef.current = null;
+        // Saved however the drag ends: pointer up, a new drag, or unmount.
+        if (moved) remember();
       };
 
       const onUp = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId) return;
-        stop();
-        remember();
+        if (ev.pointerId === pointerId) stop();
       };
 
       stopDragRef.current = stop;
@@ -267,6 +272,7 @@ export function Resizer({
   const onKeyDown =
     (index: number) => (e: ReactKeyboardEvent<HTMLDivElement>) => {
       if (isFixed(index) || isFixed(index + 1)) return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
       const back = vertical ? 'ArrowUp' : 'ArrowLeft';
       const forward = vertical ? 'ArrowDown' : 'ArrowRight';
       const start = drawnRef.current.slice();

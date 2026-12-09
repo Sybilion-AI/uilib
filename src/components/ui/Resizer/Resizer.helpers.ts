@@ -34,7 +34,11 @@ export function parseSize(value: PaneSize | undefined): Size | null {
   if (value === 'auto') return { kind: 'auto' };
   const parsed = parseMin(value as MinSize | undefined);
   if (parsed) return parsed;
-  return value === 0 || value === '0%' ? { kind: 'pct', value: 0 } : null;
+  // A pane dragged to nothing is a size too (parseMin treats 0 as no min).
+  if (value === 0) return { kind: 'pct', value: 0 };
+  const m = typeof value === 'string' ? NUMBER_UNIT.exec(value.trim().toLowerCase()) : null;
+  if (m && parseFloat(m[1]) === 0) return { kind: m[2] === 'px' ? 'px' : 'pct', value: 0 };
+  return null;
 }
 
 /** Scales the % panes so they total 100. */
@@ -62,12 +66,8 @@ export function initialSizes(
   const missing = parsed.filter(s => s === null).length;
   const pctPanes = parsed.filter(s => s?.kind === 'pct').length;
   const rest = 100 - givenPct;
-  const fill =
-    rest > 0
-      ? rest / missing
-      : pctPanes
-        ? givenPct / pctPanes
-        : 100 / Math.max(missing, 1);
+  // Missing panes share what the given ones leave; nothing when they leave nothing.
+  const fill = pctPanes === 0 ? 100 / Math.max(missing, 1) : Math.max(rest, 0) / Math.max(missing, 1);
   return normalizePct(
     parsed.map(s => s ?? { kind: 'pct', value: fill }),
   );
@@ -84,11 +84,15 @@ export function fitPx(sizes: number[], mins: number[], total: number) {
     return minSum > 0 ? mins.map(n => (n / minSum) * Math.max(total, 0)) : sizes.map(() => 0);
   }
 
-  const next = sizes.map((n, i) => Math.max(n, 0));
+  const next = sizes.map(n => Math.max(n, 0));
+  let spare = Math.max(total - next.reduce((sum, n) => sum + n, 0), 0);
   for (let i = 0; i < next.length; i++) {
     const deficit = mins[i] - next[i];
     if (deficit <= 0) continue;
-    let need = deficit;
+    // Unused space first, then slack from the other panes.
+    const fromSpare = Math.min(spare, deficit);
+    spare -= fromSpare;
+    let need = deficit - fromSpare;
     for (let j = 0; j < next.length && need > 0; j++) {
       if (j === i) continue;
       const slack = next[j] - mins[j];
@@ -144,15 +148,47 @@ export function layoutPx(
   return out;
 }
 
-/** Sizes to keep after a drag: px panes in px, % panes as their share of the % panes' px. */
-export function sizesFromPx(px: number[], kinds: Size[]): Size[] {
-  return normalizePct(
-    kinds.map((s, i) => {
-      if (s.kind === 'auto') return s;
-      if (s.kind === 'px') return { kind: 'px', value: round(px[i]) };
-      return { kind: 'pct', value: px[i] };
-    }),
-  ).map(s => (s.kind === 'pct' ? { kind: 'pct', value: round(s.value) } : s));
+/**
+ * Chosen sizes after the boundary between `index` and `index + 1` moved to
+ * `leftPx` / `rightPx`: the pair takes its new sizes, every other pane keeps
+ * the size the person chose.
+ */
+export function movePair(
+  chosen: Size[],
+  drawn: number[],
+  index: number,
+  leftPx: number,
+  rightPx: number,
+): Size[] {
+  const target = new Map([
+    [index, leftPx],
+    [index + 1, rightPx],
+  ]);
+  const pair = [index, index + 1];
+  const pairPct = pair.filter(i => chosen[i]?.kind === 'pct');
+  const others = chosen
+    .map((s, i) => (s.kind === 'pct' && !target.has(i) ? i : -1))
+    .filter(i => i >= 0);
+  const otherWeight = others.reduce((acc, i) => acc + (chosen[i] as { value: number }).value, 0);
+  const otherPx = others.reduce((acc, i) => acc + (drawn[i] ?? 0), 0);
+  const pairWeight = pairPct.reduce((acc, i) => acc + (chosen[i] as { value: number }).value, 0);
+  const pairPx = pairPct.reduce((acc, i) => acc + (target.get(i) ?? 0), 0);
+
+  const next = chosen.map((s, i): Size => {
+    if (!target.has(i) || s.kind === 'auto') return s;
+    const px = target.get(i)!;
+    if (s.kind === 'px') return { kind: 'px', value: round(px) };
+    // A % pane: px per unit of weight from the other % panes, which keep
+    // theirs; with none, the pair's own weight split by the new px.
+    if (otherPx > 0 && otherWeight > 0) {
+      return { kind: 'pct', value: (px * otherWeight) / otherPx };
+    }
+    const weight = pairWeight > 0 ? pairWeight : 100;
+    return { kind: 'pct', value: pairPx > 0 ? (px / pairPx) * weight : weight / pairPct.length };
+  });
+  return normalizePct(next).map(s =>
+    s.kind === 'pct' ? { kind: 'pct', value: round(s.value) } : s,
+  );
 }
 
 /** The left pane's next size, keeping both panes of the pair at or above their mins. */

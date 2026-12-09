@@ -20,7 +20,7 @@ function SizeLabel() {
     if (!node || !pane || !root) return;
 
     const sync = () => {
-      const vertical = pane.offsetWidth === root.offsetWidth;
+      const vertical = getComputedStyle(root).flexDirection === 'column';
       const own = vertical ? pane.offsetHeight : pane.offsetWidth;
       const total = vertical ? root.offsetHeight : root.offsetWidth;
       const pct = total ? Math.round((own / total) * 100) : 0;
