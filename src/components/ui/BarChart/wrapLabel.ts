@@ -79,6 +79,8 @@ export function wrapLabel(
 
 const MEASURE_ID = 'uilib-bar-chart-label-measure';
 const cache = new Map<string, number>();
+/** A width was taken while a web font was loading (the fallback font's). */
+let measuredWhileLoading = false;
 
 /**
  * Width in px of `text` at `fontSize`, measured in a hidden span in the
@@ -111,11 +113,11 @@ export function measureLabel(text: string, fontSize: string): number {
   span.textContent = text;
   const width = span.getBoundingClientRect().width;
   span.textContent = '';
-  // A width taken while a web font is still loading is the fallback font's.
-  if (document.fonts?.status !== 'loading') {
-    if (cache.size > 10000) cache.clear();
-    cache.set(key, width);
-  }
+  // A width taken while a web font is still loading is the fallback font's;
+  // useFontsVersion clears the cache once loading is done.
+  if (document.fonts?.status === 'loading') measuredWhileLoading = true;
+  if (cache.size > 10000) cache.clear();
+  cache.set(key, width);
   return width;
 }
 
@@ -131,11 +133,14 @@ export function useFontsVersion(): number {
     let alive = true;
     const remeasure = () => {
       if (!alive) return;
+      measuredWhileLoading = false;
       cache.clear();
       setVersion(v => v + 1);
     };
     // Fires when a load finishes, including one under way at mount.
     fonts.addEventListener('loadingdone', remeasure);
+    // A load that finished between the first render and this effect.
+    if (measuredWhileLoading && fonts.status !== 'loading') remeasure();
     return () => {
       alive = false;
       fonts.removeEventListener('loadingdone', remeasure);

@@ -103,39 +103,38 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     // axis grows to fit the tallest. Kept in a ref so a tick's report costs
     // nothing unless the tallest changes.
     const tickLines = useRef(new Map<number, number>());
+    // How many ticks drew each number of lines (at most 3 keys), so a tick's
+    // report never scans every tick.
+    const lineTally = useRef(new Map<number, number>());
     const [categoryLines, setCategoryLines] = useState(1);
-    const tallest = useRef(1);
-    const recountCategoryLines = useCallback(() => {
-      let max = 1;
-      tickLines.current.forEach(lines => {
-        if (lines > max) max = lines;
-      });
-      tallest.current = max;
-      setCategoryLines(max);
+    const tally = useCallback((lines: number | undefined, by: number) => {
+      if (lines === undefined) return;
+      const next = (lineTally.current.get(lines) ?? 0) + by;
+      if (next > 0) lineTally.current.set(lines, next);
+      else lineTally.current.delete(lines);
     }, []);
-    // Only a tick that becomes the tallest, or stops being it, costs a
-    // recount; a chart with thousands of bars stays linear.
+    const updateTallest = useCallback(() => {
+      setCategoryLines(Math.max(1, ...lineTally.current.keys()));
+    }, []);
     const onTickLines = useCallback(
       (index: number, lines: number) => {
         const before = tickLines.current.get(index);
         if (before === lines) return;
         tickLines.current.set(index, lines);
-        if (lines > tallest.current) {
-          tallest.current = lines;
-          setCategoryLines(lines);
-        } else if (before === tallest.current) {
-          recountCategoryLines();
-        }
+        tally(before, -1);
+        tally(lines, 1);
+        updateTallest();
       },
-      [recountCategoryLines],
+      [tally, updateTallest],
     );
     const onTickRemove = useCallback(
       (index: number) => {
         const before = tickLines.current.get(index);
         if (!tickLines.current.delete(index)) return;
-        if (before === tallest.current) recountCategoryLines();
+        tally(before, -1);
+        updateTallest();
       },
-      [recountCategoryLines],
+      [tally, updateTallest],
     );
     // Label widths are measured in the page's font: measure again once a
     // web font has loaded.

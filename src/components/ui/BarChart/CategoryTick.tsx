@@ -18,7 +18,7 @@ const TICK_GAP = 8;
  * chart shows labels that can be read rather than all cut to "J…" or "20…".
  */
 export const MIN_LABEL_SLOT = 40;
-/** Widest room a label of a dense chart is given, in px. */
+/** Widest room a label of a dense chart is given, in px; a longer word is cut. */
 const MAX_LABEL_SLOT = 96;
 
 export type CategoryTickProps = Partial<XAxisTickContentProps> & {
@@ -87,31 +87,28 @@ export function CategoryTick({
       ? Math.ceil(Math.max(labelSlot, MIN_LABEL_SLOT) / barSlot)
       : 1;
   const count = Number(visibleTicksCount) || 1;
-  const shown = (count - 1 - index) % step === 0;
+  // A dense chart's label is wider than its bar: leave out the bars at each
+  // end whose label would run past the plot, so none is clipped or moved
+  // onto its neighbour.
+  const edge =
+    step > 1
+      ? Math.ceil(Math.max(0, labelSlot / 2 - barSlot / 2) / barSlot)
+      : 0;
+  const lastShown = count - 1 - edge;
+  const shown =
+    index >= edge && index <= lastShown && (lastShown - index) % step === 0;
   // 0 when the axis has no width yet (or on the server): one line, uncut.
   const maxWidth = barSlot > 0 ? barSlot * step - TICK_GAP : 0;
   // A hidden tick measures nothing.
-  const { lines, truncated, lineWidth } = useMemo(() => {
-    if (!shown) return { lines: [], truncated: false, lineWidth: 0 };
-    const wrapped = wrapLabel(text, maxWidth, CATEGORY_TICK_MAX_LINES, measure);
-    return {
-      ...wrapped,
-      lineWidth: Math.max(0, ...wrapped.lines.map(measure)),
-    };
+  const { lines, truncated } = useMemo(
+    () =>
+      shown
+        ? wrapLabel(text, maxWidth, CATEGORY_TICK_MAX_LINES, measure)
+        : { lines: [], truncated: false },
     // fontsVersion: measure again with the loaded font.
-  }, [shown, text, maxWidth, fontsVersion]);
+    [shown, text, maxWidth, fontsVersion],
+  );
   const lineCount = shown ? lines.length : 1;
-  // A label wider than its bar (a dense chart's) stays inside the plot: the
-  // first and last ones are moved in from the edges rather than clipped.
-  let labelX = Number(x);
-  if (barSlot > 0 && lineWidth > barSlot) {
-    const plotLeft = labelX - barSlot * (index + 0.5);
-    const half = lineWidth / 2;
-    labelX = Math.min(
-      Math.max(labelX, plotLeft + half),
-      plotLeft + Number(width) - half,
-    );
-  }
 
   useLayoutEffect(() => {
     onLines?.(index, lineCount);
@@ -126,7 +123,7 @@ export function CategoryTick({
     <g>
       {truncated && <title>{text}</title>}
       <text
-        x={labelX}
+        x={x}
         y={y}
         className="recharts-text recharts-cartesian-axis-tick-value"
         textAnchor="middle"
@@ -136,7 +133,7 @@ export function CategoryTick({
         {lines.map((line, i) => (
           <tspan
             key={i}
-            x={labelX}
+            x={x}
             // The first line hangs below the axis, as recharts' own tick does.
             dy={i === 0 ? '0.71em' : CATEGORY_TICK_LINE_HEIGHT}
           >

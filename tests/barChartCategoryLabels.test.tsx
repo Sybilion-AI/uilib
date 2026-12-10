@@ -160,8 +160,7 @@ describe('BarChart category labels (upright bars)', () => {
     const ticks = tickTexts(container);
     expect(ticks.length).toBeGreaterThan(1);
     expect(ticks.length).toBeLessThan(days.length);
-    // The last (latest) bar keeps its label; none is cut short.
-    expect(ticks[ticks.length - 1].textContent).toBe('2026-01-40');
+    // None is cut short.
     ticks.forEach(t => {
       const first = t.querySelector('tspan')?.textContent ?? '';
       expect(first).not.toContain('…');
@@ -183,17 +182,17 @@ describe('BarChart category labels (upright bars)', () => {
       />,
     );
     const ticks = tickTexts(container);
+    // The first month's label would run past the plot's left edge.
     expect(ticks.map(t => t.textContent)).toEqual([
-      '2026-02',
-      '2026-04',
-      '2026-06',
-      '2026-08',
-      '2026-10',
-      '2026-12',
+      '2026-03',
+      '2026-05',
+      '2026-07',
+      '2026-09',
+      '2026-11',
     ]);
   });
 
-  it('keeps the last label of a dense chart inside the plot', () => {
+  it("keeps a dense chart's labels inside the plot and apart", () => {
     mockChartWidth = 600;
     const days = Array.from({ length: 40 }, (_, i) => ({
       day: `2026-01-${String(i + 1).padStart(2, '0')}`,
@@ -208,14 +207,18 @@ describe('BarChart category labels (upright bars)', () => {
       />,
     );
     const line = axisLine(container);
-    const plotRight =
-      Number(line.getAttribute('x')) + Number(line.getAttribute('width'));
-    const ticks = tickTexts(container);
-    const last = ticks[ticks.length - 1];
-    const half = ((last.textContent ?? '').length * CHAR_WIDTH) / 2;
-    expect(Number(last.getAttribute('x')) + half).toBeLessThanOrEqual(
-      plotRight + 0.01,
-    );
+    const plotLeft = Number(line.getAttribute('x'));
+    const plotRight = plotLeft + Number(line.getAttribute('width'));
+    const spans = tickTexts(container).map(t => {
+      const half = ((t.textContent ?? '').length * CHAR_WIDTH) / 2;
+      const x = Number(t.getAttribute('x'));
+      return [x - half, x + half];
+    });
+    expect(spans[0][0]).toBeGreaterThanOrEqual(plotLeft - 0.01);
+    expect(spans[spans.length - 1][1]).toBeLessThanOrEqual(plotRight + 0.01);
+    for (let i = 1; i < spans.length; i++) {
+      expect(spans[i][0]).toBeGreaterThan(spans[i - 1][1]);
+    }
   });
 
   it('keeps short labels on one line', () => {
