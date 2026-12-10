@@ -2,7 +2,7 @@ import { createRef } from 'react';
 
 import { TextWithDeferTooltip } from '#uilib/components/ui/TextWithDeferTooltip';
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 // Radix sizes the arrow with ResizeObserver; jsdom has none.
 class ResizeObserverMock {
@@ -32,10 +32,6 @@ function makeOverflowing(el: HTMLElement) {
   Object.defineProperty(el, 'scrollWidth', { configurable: true, value: 300 });
   Object.defineProperty(el, 'clientWidth', { configurable: true, value: 100 });
 }
-
-afterEach(() => {
-  jest.useRealTimers();
-});
 
 describe('TextWithDeferTooltip', () => {
   it('shows no tooltip when the text fits', () => {
@@ -150,22 +146,6 @@ describe('TextWithDeferTooltip', () => {
     ).toBeInTheDocument();
   });
 
-  it("does not open when the caller's onPointerEnter prevents it", () => {
-    render(
-      <TextWithDeferTooltip onPointerEnter={event => event.preventDefault()}>
-        A long title that does not fit
-      </TextWithDeferTooltip>,
-    );
-
-    const text = screen.getByText('A long title that does not fit');
-    makeOverflowing(text);
-    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
-
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]'),
-    ).not.toBeInTheDocument();
-  });
-
   it("gives the caller's ref the text element", () => {
     const callerRef = createRef<HTMLDivElement>();
     render(
@@ -183,48 +163,10 @@ describe('TextWithDeferTooltip', () => {
     expect(
       document.querySelector('[data-slot="tooltip-content"]'),
     ).toBeInTheDocument();
-  });
-
-  it("keeps the caller's veto after the tooltip has opened once", () => {
-    jest.useFakeTimers();
-    let block = false;
-    render(
-      <TextWithDeferTooltip
-        onPointerEnter={event => {
-          if (block) event.preventDefault();
-        }}
-      >
-        A long title that does not fit
-      </TextWithDeferTooltip>,
+    // Wrapped in the trigger now: the ref follows the element it renders.
+    expect(callerRef.current).toBe(
+      document.querySelector('[data-slot="tooltip-trigger"]'),
     );
-
-    const text = screen.getByText('A long title that does not fit');
-    makeOverflowing(text);
-    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
-    const trigger = document.querySelector<HTMLElement>(
-      '[data-slot="tooltip-trigger"]',
-    )!;
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]'),
-    ).toBeInTheDocument();
-
-    fireEvent.pointerDown(trigger);
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]'),
-    ).not.toBeInTheDocument();
-
-    // Prevented: neither our enter nor Radix's pointer move opens it.
-    block = true;
-    makeOverflowing(trigger);
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
-    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
-    act(() => {
-      jest.advanceTimersByTime(2000);
-    });
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]'),
-    ).not.toBeInTheDocument();
   });
 
   it("runs the cleanup a caller's callback ref returns", () => {
@@ -238,42 +180,5 @@ describe('TextWithDeferTooltip', () => {
     unmount();
     expect(cleanup).toHaveBeenCalledTimes(1);
     expect(callerRef).not.toHaveBeenCalledWith(null);
-  });
-
-  it('lets focus open it once the prevented pointer has left', () => {
-    let block = false;
-    render(
-      <TextWithDeferTooltip
-        tabIndex={0}
-        onPointerEnter={event => {
-          if (block) event.preventDefault();
-        }}
-      >
-        A long title that does not fit
-      </TextWithDeferTooltip>,
-    );
-
-    const text = screen.getByText('A long title that does not fit');
-    makeOverflowing(text);
-    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
-    const trigger = document.querySelector<HTMLElement>(
-      '[data-slot="tooltip-trigger"]',
-    )!;
-    fireEvent.pointerDown(trigger);
-    fireEvent.pointerUp(document);
-
-    block = true;
-    makeOverflowing(trigger);
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
-    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
-    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]'),
-    ).not.toBeInTheDocument();
-
-    fireEvent.focus(trigger);
-    expect(
-      document.querySelector('[data-slot="tooltip-content"]'),
-    ).toBeInTheDocument();
   });
 });

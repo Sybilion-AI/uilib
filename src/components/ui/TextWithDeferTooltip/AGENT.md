@@ -15,4 +15,4 @@ TextWithDeferTooltip shows the full value in a tooltip, but only when the text a
 - Use overTrigger to position the tooltip directly over the truncated text, which reads like the text expanding in place.
 - With overTrigger, put it inside a link or button row freely: the tooltip lets pointer events through, so a click on it reaches the row.
 - Hover with a mouse or pen opens it; a touch does not.
-- To hold the tooltip back (for example while dragging), call `preventDefault()` in `onPointerEnter`: nothing opens it until the pointer leaves. A `ref` you pass gets the text element; keep a callback ref stable, as it re-attaches while the text is wrapped in the tooltip.
+- A `ref` you pass gets the text element; keep a callback ref stable, as it re-attaches while the text is wrapped in the tooltip.

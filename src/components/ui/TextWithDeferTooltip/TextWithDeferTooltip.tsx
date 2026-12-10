@@ -22,7 +22,6 @@ function TextWithDeferTooltip({
   side = 'bottom',
   overTrigger = false,
   onPointerEnter,
-  onPointerLeave,
   ref: callerRef,
   ...props
 }: TextWithDeferTooltipProps) {
@@ -54,9 +53,6 @@ function TextWithDeferTooltip({
     },
     [callerRef],
   );
-  // Set by a pointer enter the caller prevented, until the pointer leaves:
-  // meanwhile nothing opens the tooltip, Radix's own trigger included.
-  const enterPreventedRef = useRef(false);
 
   /** Measures the text; when it overflows, sizes the tooltip and returns true. */
   const prepareTooltip = () => {
@@ -92,22 +88,16 @@ function TextWithDeferTooltip({
   };
 
   const handleOpenChange = (next: boolean) => {
-    setOpen(next && !enterPreventedRef.current && prepareTooltip());
+    setOpen(next && prepareTooltip());
   };
 
   // Pointer, not mouse, events: a pen opens it too. A touch does not, as
   // Radix's own trigger ignores touch (a tap is a click, not a hover). The
-  // caller's own handler runs first and can stop it with preventDefault.
+  // caller's own handler still runs.
   const handlePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);
-    enterPreventedRef.current = event.defaultPrevented;
-    if (event.defaultPrevented || event.pointerType === 'touch') return;
+    if (event.pointerType === 'touch') return;
     handleOpenChange(true);
-  };
-
-  const handlePointerLeave = (event: PointerEvent<HTMLDivElement>) => {
-    onPointerLeave?.(event);
-    enterPreventedRef.current = false;
   };
 
   const textElement = (
@@ -116,7 +106,6 @@ function TextWithDeferTooltip({
       ref={setRef}
       className={className}
       onPointerEnter={handlePointerEnter}
-      onPointerLeave={handlePointerLeave}
     >
       {children}
     </div>
