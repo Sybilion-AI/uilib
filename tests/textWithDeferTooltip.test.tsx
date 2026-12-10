@@ -42,27 +42,30 @@ describe('TextWithDeferTooltip', () => {
         </a>,
       );
 
-      const text = screen.getByText('A long title that does not fit', {
-        selector: 'div:not([data-slot="tooltip-content"])',
-      });
+      const text = screen.getByText('A long title that does not fit');
       makeOverflowing(text);
       fireEvent.mouseEnter(text);
 
-      // The tooltip wraps the text in a trigger, which mounts a new element.
+      // Opening the tooltip keeps the same text element (a first tap on a
+      // phone sends mouseenter right before the press).
       const trigger = document.querySelector<HTMLElement>(
         '[data-slot="tooltip-trigger"]',
       );
-      expect(trigger).toBeInTheDocument();
+      expect(trigger).toBe(text);
       expect(
         document.querySelector('[data-slot="tooltip-content"]'),
       ).toBeInTheDocument();
 
       // Radix closes the tooltip on pointerdown: the text must stay the same node.
-      fireEvent.pointerDown(trigger!);
-      expect(trigger!.isConnected).toBe(true);
-      fireEvent.click(trigger!);
+      fireEvent.pointerDown(text);
+      expect(text.isConnected).toBe(true);
+      fireEvent.click(text);
 
       expect(onClick).toHaveBeenCalledTimes(1);
+      // Closed: the tooltip content (and its placement loop) is gone.
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).not.toBeInTheDocument();
     },
   );
 });

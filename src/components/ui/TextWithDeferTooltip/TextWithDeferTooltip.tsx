@@ -17,82 +17,67 @@ function TextWithDeferTooltip({
   overTrigger = false,
   ...props
 }: TextWithDeferTooltipProps) {
-  // Once the text has overflowed, the tooltip wrapper stays mounted and only
-  // `open` changes. Swapping the wrapper in and out would rebuild the text
-  // element on press (Radix closes the tooltip on pointerdown), so the click
-  // would never reach it or a link around it.
-  const [withTooltip, setWithTooltip] = useState(false);
+  // The text always sits inside the tooltip trigger and only `open` changes.
+  // Mounting or dropping the wrapper on hover or close would rebuild the text
+  // element (Radix closes the tooltip on pointerdown), so a click on it would
+  // never reach it or a link around it.
   const [open, setOpen] = useState(false);
-  const isOverflowingRef = useRef(false);
   const [tooltipStyles, setTooltipStyles] = useState<CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
   const cachedFontSizeRef = useRef<string | null>(null);
 
-  const handleMouseEnter = () => {
-    if (!ref.current) return;
+  /** Measures the text; when it overflows, sizes the tooltip and returns true. */
+  const prepareTooltip = () => {
+    if (!ref.current) return false;
 
     const isOverflowingHorizontally =
       ref.current.scrollWidth - ref.current.clientWidth > 3;
     const isOverflowingVertically =
       ref.current.scrollHeight - ref.current.clientHeight > 3;
 
-    isOverflowingRef.current =
-      isOverflowingHorizontally || isOverflowingVertically;
-
-    if (!isOverflowingRef.current) {
-      setOpen(false);
-      return;
-    }
+    if (!isOverflowingHorizontally && !isOverflowingVertically) return false;
 
     const styles: CSSProperties = {
       fontSize: cachedFontSizeRef.current || undefined,
     };
+    const { width: rectWidth, left, top } = ref.current.getBoundingClientRect();
 
-    if (ref.current) {
-      const {
-        width: rectWidth,
-        left,
-        top,
-      } = ref.current.getBoundingClientRect();
+    styles.width = `${width ?? rectWidth}px`;
 
-      styles.width = `${width ?? rectWidth}px`;
+    if (!cachedFontSizeRef.current) {
+      const { fontSize } = window.getComputedStyle(ref.current);
+      cachedFontSizeRef.current = fontSize;
+      styles.fontSize = fontSize;
+    }
 
-      if (!cachedFontSizeRef.current) {
-        const { fontSize } = window.getComputedStyle(ref.current);
-        cachedFontSizeRef.current = fontSize;
-        styles.fontSize = fontSize;
-      }
-
-      if (overTrigger) {
-        styles.transform = `translate(${left}px, ${top}px) !important`;
-      }
+    if (overTrigger) {
+      styles.transform = `translate(${left}px, ${top}px) !important`;
     }
 
     setTooltipStyles(styles);
-    setWithTooltip(true);
-    setOpen(true);
+    return true;
   };
 
-  const textElement = (
-    <div
-      ref={ref}
-      className={className}
-      onMouseEnter={handleMouseEnter}
-      {...props}
-    >
-      {children}
-    </div>
-  );
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next && prepareTooltip());
+  };
 
-  if (withTooltip) {
-    const tooltipSide = overTrigger ? 'bottom' : side;
+  const tooltipSide = overTrigger ? 'bottom' : side;
 
-    return (
-      <Tooltip
-        open={open}
-        onOpenChange={next => setOpen(next && isOverflowingRef.current)}
-      >
-        <TooltipTrigger asChild>{textElement}</TooltipTrigger>
+  return (
+    <Tooltip open={open} onOpenChange={handleOpenChange}>
+      <TooltipTrigger asChild>
+        <div
+          ref={ref}
+          className={className}
+          onMouseEnter={() => handleOpenChange(true)}
+          {...props}
+        >
+          {children}
+        </div>
+      </TooltipTrigger>
+      {/* Only while open: the over-the-text placement runs a frame loop. */}
+      {open && (
         <TooltipContent
           side={tooltipSide}
           style={{
@@ -103,11 +88,9 @@ function TextWithDeferTooltip({
         >
           {children}
         </TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  return textElement;
+      )}
+    </Tooltip>
+  );
 }
 
 export { TextWithDeferTooltip };
