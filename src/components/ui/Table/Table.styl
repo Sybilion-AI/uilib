@@ -12,14 +12,6 @@
 .scrollbar
   bottom -6px
 
-// Row dividers are borders on each row, which only collapsed borders draw.
-// Set here, not left to base.css, for apps that do not import base.css. In
-// :where(), so any class an app gives the table still wins; not with
-// withBackground, whose side padding and corners need separate borders.
-:where(.table:not(.withBackground))
-  border-collapse collapse
-  border-spacing 0
-
 .withBackground
   padding 0 var(--p-6)
   background-color var(--background)

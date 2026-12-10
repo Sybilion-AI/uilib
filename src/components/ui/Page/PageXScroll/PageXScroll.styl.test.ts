@@ -58,13 +58,6 @@ describe('export mode', () => {
     });
   });
 
-  it('draws row dividers without base.css: collapsed borders', () => {
-    // In :where(), so an app's own class on the table still wins.
-    const table = rule(tableCss, ':where(.table:not(.withBackground))');
-    expect(table).toMatch(/border-collapse: collapse/);
-    expect(table).toMatch(/border-spacing: 0/);
-  });
-
   it('leaves a row without a Table (a PageTabs strip) scrolling', () => {
     for (const m of scrollCss.matchAll(/([^{}]+)\{[^{}]*overflow: visible/g)) {
       // Its own content is the table, and only its own inner box changes,
