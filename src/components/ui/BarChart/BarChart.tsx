@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { forwardRef, useMemo } from 'react';
+import { forwardRef, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
@@ -23,6 +23,12 @@ import {
 
 import S from './BarChart.styl';
 import { BarChartProps, BarChartSeries } from './BarChart.types';
+import {
+  CATEGORY_TICK_LINE_HEIGHT,
+  CategoryTick,
+  widestLabelWord,
+} from './CategoryTick';
+import { useFontsVersion } from './wrapLabel';
 
 const STACK_ID = 'stack';
 /** Over the bars (recharts 3 draws bars at 300, lines at 400). */
@@ -31,6 +37,8 @@ const MARKER_Z_INDEX = 500;
 const MARKER_LABEL_TOP_MARGIN = 20;
 /** Room for an axis title beside the ticks (recharts' default is 30). */
 const CATEGORY_AXIS_HEIGHT_WITH_LABEL = 44;
+/** recharts' default height of an x axis. */
+const CATEGORY_AXIS_HEIGHT = 30;
 
 const isNegative = (v: unknown) => typeof v === 'number' && v < 0;
 
@@ -91,6 +99,61 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       : undefined;
 
     const isHorizontal = orientation === 'horizontal';
+    // Lines each upright category label wrapped onto, by tick index; the
+    // axis grows to fit the tallest. Kept in a ref so a tick's report costs
+    // nothing unless the tallest changes.
+    const tickLines = useRef(new Map<number, number>());
+    // How many ticks drew each number of lines (at most 3 keys), so a tick's
+    // report never scans every tick.
+    const lineTally = useRef(new Map<number, number>());
+    const [categoryLines, setCategoryLines] = useState(1);
+    const tally = useCallback((lines: number | undefined, by: number) => {
+      if (lines === undefined) return;
+      const next = (lineTally.current.get(lines) ?? 0) + by;
+      if (next > 0) lineTally.current.set(lines, next);
+      else lineTally.current.delete(lines);
+    }, []);
+    const updateTallest = useCallback(() => {
+      setCategoryLines(Math.max(1, ...lineTally.current.keys()));
+    }, []);
+    const onTickLines = useCallback(
+      (index: number, lines: number) => {
+        const before = tickLines.current.get(index);
+        if (before === lines) return;
+        tickLines.current.set(index, lines);
+        tally(before, -1);
+        tally(lines, 1);
+        updateTallest();
+      },
+      [tally, updateTallest],
+    );
+    const onTickRemove = useCallback(
+      (index: number) => {
+        const before = tickLines.current.get(index);
+        if (!tickLines.current.delete(index)) return;
+        tally(before, -1);
+        updateTallest();
+      },
+      [tally, updateTallest],
+    );
+    // Label widths are measured in the page's font: measure again once a
+    // web font has loaded.
+    const fontsVersion = useFontsVersion();
+    const widestWord = useMemo(
+      () =>
+        isHorizontal
+          ? 0
+          : widestLabelWord(
+              data.map(row => {
+                const value = row[categoryKey] ?? '';
+                return categoryTickFormatter
+                  ? categoryTickFormatter(value)
+                  : String(value);
+              }),
+            ),
+      // fontsVersion: measure again with the loaded font.
+      [isHorizontal, data, categoryKey, categoryTickFormatter, fontsVersion],
+    );
     const formatMarker =
       tooltipValueFormatter ?? valueFormatter ?? ((v: number) => String(v));
     // A line across the bars sits on the value axis: y for upright bars, x
@@ -185,10 +248,23 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   tickLine={false}
                   axisLine={axisLine}
                   tickFormatter={categoryTickFormatter}
+                  // Every category keeps its label (recharts would drop the
+                  // ones that overlap); long ones wrap, or tilt when a word
+                  // would not fit its bar.
+                  interval={0}
+                  tick={
+                    <CategoryTick
+                      onLines={onTickLines}
+                      onRemove={onTickRemove}
+                      widestWord={widestWord}
+                      fontsVersion={fontsVersion}
+                    />
+                  }
                   height={
-                    categoryAxisLabel
+                    (categoryAxisLabel
                       ? CATEGORY_AXIS_HEIGHT_WITH_LABEL
-                      : undefined
+                      : CATEGORY_AXIS_HEIGHT) +
+                    (categoryLines - 1) * CATEGORY_TICK_LINE_HEIGHT
                   }
                 >
                   {categoryLabel}

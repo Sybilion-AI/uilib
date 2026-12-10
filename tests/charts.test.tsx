@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { BarChart } from '#uilib/components/ui/BarChart';
 import { DonutChart } from '#uilib/components/ui/DonutChart';
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 // recharts' ResponsiveContainer measures the DOM via ResizeObserver, which
 // jsdom does not implement; replace it with a fixed-size passthrough so the
@@ -146,7 +146,12 @@ describe('BarChart', () => {
       />,
     );
     expect(container.querySelectorAll('.recharts-bar').length).toBe(2);
-    expect(screen.getByText('Jan')).toBeInTheDocument();
+    // In the chart: recharts' hidden measuring span may hold the same text.
+    expect(
+      within(
+        container.querySelector('svg') as unknown as HTMLElement,
+      ).getByText('Jan'),
+    ).toBeInTheDocument();
   });
 
   it('renders stacked mode without crashing', () => {
