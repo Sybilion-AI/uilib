@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo } from 'react';
 
 import type { XAxisTickContentProps } from 'recharts';
 
-import { measureLabel, wrapLabel } from './wrapLabel';
+import { BREAKABLE_SPACE, measureLabel, wrapLabel } from './wrapLabel';
 
 /** Most lines a category label wraps onto; the rest ends in "…". */
 export const CATEGORY_TICK_MAX_LINES = 3;
@@ -54,7 +54,7 @@ export function categoryLabelSlot(labels: string[]): {
   let widest = 0;
   let oneWordEach = true;
   for (const label of labels) {
-    const words = label.split(/\s+/).filter(Boolean);
+    const words = label.split(BREAKABLE_SPACE).filter(Boolean);
     if (words.length > 1) oneWordEach = false;
     for (const word of words) widest = Math.max(widest, measure(word));
   }
@@ -95,7 +95,7 @@ export function CategoryTick({
       ? Number(width) / Number(visibleTicksCount)
       : 0;
   // Label every `step`-th bar when bars are too narrow for a label each,
-  // counted back from the last bar, so the latest category keeps its label.
+  // counted back from the last bar whose label fits inside the plot.
   const step =
     barSlot > 0 && barSlot < Math.max(thinBelow, MIN_LABEL_SLOT)
       ? Math.ceil(Math.max(labelSlot, MIN_LABEL_SLOT) / barSlot)

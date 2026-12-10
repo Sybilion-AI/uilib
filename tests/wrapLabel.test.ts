@@ -33,6 +33,13 @@ describe('wrapLabel', () => {
     });
   });
 
+  it('does not wrap at a no-break space', () => {
+    expect(wrapLabel('1\u202f234 €', 60, 3, measure).lines).toEqual([
+      '1\u202f234',
+      '€',
+    ]);
+  });
+
   it('never cuts a character in half', () => {
     const { lines } = wrapLabel('📦📦📦📦📦📦', 50, 3, measure);
     expect(lines[0]).toBe('📦📦…');

@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 export type MeasureText = (text: string) => number;
 
 const ELLIPSIS = '…';
+/**
+ * Spaces a label may wrap at; not the no-break spaces (U+00A0, U+202F) that
+ * number and date formatters put in on purpose.
+ */
+export const BREAKABLE_SPACE = /[ \t\n\r]+/;
 
 /** Cuts `text` so that it plus "…" fits `maxWidth` (at least one character). */
 function cutToFit(text: string, maxWidth: number, measure: MeasureText) {
@@ -40,7 +45,7 @@ export function wrapLabel(
   maxLines: number,
   measure: MeasureText,
 ): WrappedLabel {
-  const words = text.split(/\s+/).filter(Boolean);
+  const words = text.split(BREAKABLE_SPACE).filter(Boolean);
   if (!words.length) return { lines: [''], truncated: false };
   if (!(maxWidth > 0)) return { lines: [words.join(' ')], truncated: false };
 
@@ -127,6 +132,8 @@ const fontSubscribers = new Set<() => void>();
 let listening = false;
 
 function fontsLoaded() {
+  // Nothing was measured in a fallback font: the widths still hold.
+  if (!measuredWhileLoading) return;
   measuredWhileLoading = false;
   fontsGeneration += 1;
   cache.clear();
