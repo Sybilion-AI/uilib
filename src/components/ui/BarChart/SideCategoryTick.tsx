@@ -9,8 +9,18 @@ import { BREAKABLE_SPACE, wrapLabel } from './wrapLabel';
  * its bar.
  */
 export const LONG_LABEL_WIDTH = 80;
+/**
+ * Most bars an upright chart turns sideways: more (a long daily series) stay
+ * upright and tilt their labels, rather than growing a very tall chart.
+ */
+export const MAX_SIDEWAYS_BARS = 12;
 /** Widest a side label runs before it wraps between words, in px. */
 const MAX_SIDE_LABEL_WIDTH = 160;
+/**
+ * Widest the label column gets for one long word; a word wider still is cut
+ * (with the full label on hover), so the bars keep their room.
+ */
+const MAX_SIDE_WORD_WIDTH = 240;
 /** Room between a side label and its bar, and before the label, in px. */
 const SIDE_LABEL_GAP = 12;
 /** Room for the category axis title beside the labels, in px. */
@@ -32,7 +42,9 @@ export interface SideLabelLayout {
 /**
  * How the category labels fit beside sideways bars: the widest label sets
  * the label column, up to MAX_SIDE_LABEL_WIDTH (but never narrower than the
- * widest word), and longer labels wrap between words inside it.
+ * widest word, up to MAX_SIDE_WORD_WIDTH), and longer labels wrap between
+ * words inside it. Labels are long when one is wider than LONG_LABEL_WIDTH
+ * and there are at most MAX_SIDEWAYS_BARS of them.
  */
 export function sideLabelLayout(
   labels: string[],
@@ -48,7 +60,7 @@ export function sideLabelLayout(
     }
   }
   const labelWidth = Math.max(
-    widestWord,
+    Math.min(widestWord, MAX_SIDE_WORD_WIDTH),
     Math.min(widestLabel, MAX_SIDE_LABEL_WIDTH),
   );
   let lines = 1;
@@ -60,7 +72,11 @@ export function sideLabelLayout(
       );
     }
   }
-  return { long: widestLabel > LONG_LABEL_WIDTH, labelWidth, lines };
+  return {
+    long: widestLabel > LONG_LABEL_WIDTH && labels.length <= MAX_SIDEWAYS_BARS,
+    labelWidth,
+    lines,
+  };
 }
 
 /** Width of the category axis of sideways bars, in px. */
@@ -82,8 +98,7 @@ export type SideCategoryTickProps = Partial<YAxisTickContentProps> & {
 
 /**
  * A sideways bar's category label, in full beside its bar: it wraps between
- * words at `labelWidth` and is never cut, and its lines are centred on the
- * bar.
+ * words at `labelWidth`, and its lines are centred on the bar.
  */
 export function SideCategoryTick({
   x,
@@ -100,28 +115,33 @@ export function SideCategoryTick({
   const text = tickFormatter
     ? tickFormatter(value, index)
     : String(value ?? '');
-  const { lines } = wrapLabel(text, labelWidth, Infinity, measure);
+  const { lines, truncated } = wrapLabel(text, labelWidth, Infinity, measure);
   const top = Number(y) - ((lines.length - 1) * CATEGORY_TICK_LINE_HEIGHT) / 2;
 
   return (
-    <text
-      x={x}
-      y={top}
-      className="recharts-text recharts-cartesian-axis-tick-value"
-      textAnchor="end"
-      fill={fill}
-      style={{ fontSize: '0.75rem' }}
-    >
-      {lines.map((line, i) => (
-        <tspan
-          key={i}
-          x={x}
-          // The first line's middle sits on the row's middle line.
-          dy={i === 0 ? '0.355em' : CATEGORY_TICK_LINE_HEIGHT}
-        >
-          {line}
-        </tspan>
-      ))}
-    </text>
+    // Only a word wider than MAX_SIDE_WORD_WIDTH is cut: the full label is
+    // the group's title (hover).
+    <g>
+      {truncated && <title>{text}</title>}
+      <text
+        x={x}
+        y={top}
+        className="recharts-text recharts-cartesian-axis-tick-value"
+        textAnchor="end"
+        fill={fill}
+        style={{ fontSize: '0.75rem' }}
+      >
+        {lines.map((line, i) => (
+          <tspan
+            key={i}
+            x={x}
+            // The first line's middle sits on the row's middle line.
+            dy={i === 0 ? '0.355em' : CATEGORY_TICK_LINE_HEIGHT}
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
   );
 }

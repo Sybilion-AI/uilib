@@ -149,8 +149,9 @@ describe('BarChart category labels (long labels)', () => {
     );
   });
 
-  it('never cuts a word wider than the label column', () => {
-    const word = 'Polytetrafluoroethylene-coated-fasteners';
+  it('widens the label column for one long word rather than cut it', () => {
+    // 30 characters: 210px, wider than the 160px column.
+    const word = 'Polytetrafluoroethylene-coated';
     const { container } = render(
       <BarChart
         data={[{ name: word, value: 1 }]}
@@ -160,6 +161,57 @@ describe('BarChart category labels (long labels)', () => {
       />,
     );
     expect(sideTickTexts(container)[0].textContent).toBe(word);
+  });
+
+  it('cuts only a word wider than 240px, keeping the label as a title', () => {
+    const word = 'Polytetrafluoroethylene-coated-fasteners';
+    const { container } = render(
+      <BarChart
+        data={[{ name: word, value: 1 }]}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const tick = sideTickTexts(container)[0];
+    expect(tick.textContent?.endsWith('…')).toBe(true);
+    expect(tick.textContent!.length * CHAR_WIDTH).toBeLessThanOrEqual(240);
+    expect(tick.parentElement?.querySelector('title')?.textContent).toBe(word);
+  });
+
+  it('keeps more than 12 bars upright, even with long labels', () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({
+      name: `Supplier site number ${i + 1}`,
+      value: i,
+    }));
+    const { container } = render(
+      <BarChart
+        data={many}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    // The side axis holds the values; the names stay under the bars.
+    expect(sideTickTexts(container).map(t => t.textContent)).not.toContain(
+      many[12].name,
+    );
+    expect(tickTexts(container).length).toBeGreaterThan(0);
+  });
+
+  it('grows a chart with a given height when its rows need more room', () => {
+    const { container } = render(
+      <BarChart
+        data={DATA}
+        categoryKey="name"
+        series={SERIES}
+        height={120}
+        disableAnimation
+      />,
+    );
+    const box = container.querySelector<HTMLElement>('[data-chart]');
+    expect(box?.style.height).toBe('120px');
+    expect(box?.style.minHeight).toBe(`${7 * 28 + 30 + 10}px`);
   });
 
   it('draws full labels beside bars asked for sideways too', () => {

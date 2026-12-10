@@ -147,7 +147,9 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     }, [data, categoryKey, categoryTickFormatter, fontsVersion, fontFamily]);
     // Long labels read in full beside sideways bars, never cut: an upright
     // chart with a long label turns its bars sideways by itself.
-    const isHorizontal = orientation === 'horizontal' || side.long;
+    // Decided once the chart's font is known, so it does not flip after.
+    const isHorizontal =
+      orientation === 'horizontal' || (fontFamily !== null && side.long);
     // Lines each upright category label wrapped onto, by tick index; the
     // axis grows to fit the tallest. Kept in a ref so a tick's report costs
     // nothing unless the tallest changes.
@@ -232,11 +234,13 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
         <ChartContainer
           config={config}
           style={
-            height
-              ? { height: `${height}px` }
-              : minHeight
-                ? { minHeight: `${minHeight}px` }
-                : undefined
+            height || minHeight
+              ? {
+                  ...(height && { height: `${height}px` }),
+                  // A given height grows too when its rows need more room.
+                  ...(minHeight && { minHeight: `${minHeight}px` }),
+                }
+              : undefined
           }
         >
           <RechartsBarChart
