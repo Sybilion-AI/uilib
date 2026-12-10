@@ -88,12 +88,17 @@ const cache = new Map<string, number>();
 let measuredWhileLoading = false;
 
 /**
- * Width in px of `text` at `fontSize`, measured in a hidden span in the
- * page's font (the way recharts measures its own labels). 0 on the server.
+ * Width in px of `text` at `fontSize` in `fontFamily` (the chart's font; the
+ * page's when empty), measured in a hidden span the way recharts measures
+ * its own labels. 0 on the server.
  */
-export function measureLabel(text: string, fontSize: string): number {
+export function measureLabel(
+  text: string,
+  fontSize: string,
+  fontFamily = '',
+): number {
   if (typeof document === 'undefined') return 0;
-  const key = `${fontSize}\u0000${text}`;
+  const key = `${fontFamily}\u0000${fontSize}\u0000${text}`;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
 
@@ -115,6 +120,7 @@ export function measureLabel(text: string, fontSize: string): number {
     document.body.appendChild(span);
   }
   span.style.fontSize = fontSize;
+  span.style.fontFamily = fontFamily;
   span.textContent = text;
   const width = span.getBoundingClientRect().width;
   span.textContent = '';

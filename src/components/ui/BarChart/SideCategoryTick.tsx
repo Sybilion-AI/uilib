@@ -1,0 +1,127 @@
+import type { YAxisTickContentProps } from 'recharts';
+
+import { CATEGORY_TICK_LINE_HEIGHT, labelMeasure } from './CategoryTick';
+import { BREAKABLE_SPACE, wrapLabel } from './wrapLabel';
+
+/**
+ * A category label wider than this (px, about 13 characters) is long: an
+ * upright chart turns its bars sideways so every label reads in full beside
+ * its bar.
+ */
+export const LONG_LABEL_WIDTH = 80;
+/** Widest a side label runs before it wraps between words, in px. */
+const MAX_SIDE_LABEL_WIDTH = 160;
+/** Room between a side label and its bar, and before the label, in px. */
+const SIDE_LABEL_GAP = 12;
+/** Room for the category axis title beside the labels, in px. */
+const AXIS_TITLE_WIDTH = 20;
+/** Least height of one sideways bar's row, in px. */
+const MIN_ROW_HEIGHT = 28;
+/** Room above and below a row's label, in px. */
+const ROW_PADDING = 12;
+
+export interface SideLabelLayout {
+  /** Some label is long: draw the bars sideways. */
+  long: boolean;
+  /** Width a side label wraps at, in px; no word is wider, so none is cut. */
+  labelWidth: number;
+  /** Most lines one side label takes. */
+  lines: number;
+}
+
+/**
+ * How the category labels fit beside sideways bars: the widest label sets
+ * the label column, up to MAX_SIDE_LABEL_WIDTH (but never narrower than the
+ * widest word), and longer labels wrap between words inside it.
+ */
+export function sideLabelLayout(
+  labels: string[],
+  fontFamily = '',
+): SideLabelLayout {
+  const measure = labelMeasure(fontFamily);
+  let widestLabel = 0;
+  let widestWord = 0;
+  for (const label of labels) {
+    widestLabel = Math.max(widestLabel, measure(label));
+    for (const word of label.split(BREAKABLE_SPACE)) {
+      if (word) widestWord = Math.max(widestWord, measure(word));
+    }
+  }
+  const labelWidth = Math.max(
+    widestWord,
+    Math.min(widestLabel, MAX_SIDE_LABEL_WIDTH),
+  );
+  let lines = 1;
+  if (labelWidth > 0) {
+    for (const label of labels) {
+      lines = Math.max(
+        lines,
+        wrapLabel(label, labelWidth, Infinity, measure).lines.length,
+      );
+    }
+  }
+  return { long: widestLabel > LONG_LABEL_WIDTH, labelWidth, lines };
+}
+
+/** Width of the category axis of sideways bars, in px. */
+export const sideAxisWidth = (labelWidth: number, withTitle: boolean) =>
+  Math.ceil(labelWidth) + SIDE_LABEL_GAP + (withTitle ? AXIS_TITLE_WIDTH : 0);
+
+/** Height one sideways bar's row needs for a label of `lines` lines, in px. */
+export const sideRowHeight = (lines: number) =>
+  Math.max(MIN_ROW_HEIGHT, lines * CATEGORY_TICK_LINE_HEIGHT + ROW_PADDING);
+
+export type SideCategoryTickProps = Partial<YAxisTickContentProps> & {
+  /** Width the label wraps at, from `sideLabelLayout`. */
+  labelWidth?: number;
+  /** Changes when web fonts finish loading, so the label is measured again. */
+  fontsVersion?: number;
+  /** The chart's font, which labels are measured in. */
+  fontFamily?: string;
+};
+
+/**
+ * A sideways bar's category label, in full beside its bar: it wraps between
+ * words at `labelWidth` and is never cut, and its lines are centred on the
+ * bar.
+ */
+export function SideCategoryTick({
+  x,
+  y,
+  payload,
+  index = 0,
+  tickFormatter,
+  fill,
+  labelWidth = 0,
+  fontFamily = '',
+}: SideCategoryTickProps) {
+  const measure = labelMeasure(fontFamily);
+  const value = payload?.value;
+  const text = tickFormatter
+    ? tickFormatter(value, index)
+    : String(value ?? '');
+  const { lines } = wrapLabel(text, labelWidth, Infinity, measure);
+  const top = Number(y) - ((lines.length - 1) * CATEGORY_TICK_LINE_HEIGHT) / 2;
+
+  return (
+    <text
+      x={x}
+      y={top}
+      className="recharts-text recharts-cartesian-axis-tick-value"
+      textAnchor="end"
+      fill={fill}
+      style={{ fontSize: '0.75rem' }}
+    >
+      {lines.map((line, i) => (
+        <tspan
+          key={i}
+          x={x}
+          // The first line's middle sits on the row's middle line.
+          dy={i === 0 ? '0.355em' : CATEGORY_TICK_LINE_HEIGHT}
+        >
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}

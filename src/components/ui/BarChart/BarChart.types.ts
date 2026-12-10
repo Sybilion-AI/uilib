@@ -38,6 +38,11 @@ export interface BarChartProps extends Omit<
   /** Data key holding the category label (x axis for vertical bars). */
   categoryKey: string;
   series: BarChartSeries[];
+  /**
+   * Bar direction (default `vertical`). A vertical chart with a long category
+   * label (wider than about 13 characters) draws horizontal bars by itself,
+   * so every label reads in full beside its bar.
+   */
   orientation?: BarChartOrientation;
   mode?: BarChartMode;
   showLegend?: boolean;

@@ -133,7 +133,7 @@ export default function BarChartPage() {
       <PageContentSection>
         <SectionHeader
           title="Long category labels"
-          description="Every bar keeps its label: long ones wrap, or tilt when a word would not fit its bar."
+          description="Long labels turn the bars sideways by themselves, so each label reads in full beside its bar."
           withMargin
         />
         <BarChart

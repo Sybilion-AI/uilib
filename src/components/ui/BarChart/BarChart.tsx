@@ -1,5 +1,12 @@
 import cn from 'classnames';
-import { forwardRef, useCallback, useMemo, useRef, useState } from 'react';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
@@ -28,6 +35,12 @@ import {
   CategoryTick,
   widestLabelWord,
 } from './CategoryTick';
+import {
+  SideCategoryTick,
+  sideAxisWidth,
+  sideLabelLayout,
+  sideRowHeight,
+} from './SideCategoryTick';
 import { useFontsVersion } from './wrapLabel';
 
 const STACK_ID = 'stack';
@@ -39,6 +52,8 @@ const MARKER_LABEL_TOP_MARGIN = 20;
 const CATEGORY_AXIS_HEIGHT_WITH_LABEL = 44;
 /** recharts' default height of an x axis. */
 const CATEGORY_AXIS_HEIGHT = 30;
+/** recharts' default margin around the plot, in px. */
+const CHART_MARGIN = 5;
 
 const isNegative = (v: unknown) => typeof v === 'number' && v < 0;
 
@@ -98,7 +113,41 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
         }
       : undefined;
 
-    const isHorizontal = orientation === 'horizontal';
+    // Labels are measured in the chart's own font, read once it is on the
+    // page (only in the browser, so the server's page matches the first
+    // render there), and again once a web font has loaded.
+    const rootRef = useRef<HTMLDivElement | null>(null);
+    const setRoot = useCallback(
+      (node: HTMLDivElement | null) => {
+        rootRef.current = node;
+        if (typeof ref === 'function') ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref],
+    );
+    const [fontFamily, setFontFamily] = useState<string | null>(null);
+    useEffect(() => {
+      setFontFamily(
+        rootRef.current ? getComputedStyle(rootRef.current).fontFamily : '',
+      );
+    }, []);
+    const fontsVersion = useFontsVersion();
+    const { widestWord, side } = useMemo(() => {
+      const labels = data.map(row => {
+        const value = row[categoryKey] ?? '';
+        return categoryTickFormatter
+          ? categoryTickFormatter(value)
+          : String(value);
+      });
+      return {
+        widestWord: widestLabelWord(labels, fontFamily ?? ''),
+        side: sideLabelLayout(labels, fontFamily ?? ''),
+      };
+      // fontsVersion: measure again with the loaded font.
+    }, [data, categoryKey, categoryTickFormatter, fontsVersion, fontFamily]);
+    // Long labels read in full beside sideways bars, never cut: an upright
+    // chart with a long label turns its bars sideways by itself.
+    const isHorizontal = orientation === 'horizontal' || side.long;
     // Lines each upright category label wrapped onto, by tick index; the
     // axis grows to fit the tallest. Kept in a ref so a tick's report costs
     // nothing unless the tallest changes.
@@ -136,24 +185,16 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       },
       [tally, updateTallest],
     );
-    // Label widths are measured in the page's font: measure again once a
-    // web font has loaded.
-    const fontsVersion = useFontsVersion();
-    const widestWord = useMemo(
-      () =>
-        isHorizontal
-          ? 0
-          : widestLabelWord(
-              data.map(row => {
-                const value = row[categoryKey] ?? '';
-                return categoryTickFormatter
-                  ? categoryTickFormatter(value)
-                  : String(value);
-              }),
-            ),
-      // fontsVersion: measure again with the loaded font.
-      [isHorizontal, data, categoryKey, categoryTickFormatter, fontsVersion],
-    );
+    // Sideways bars get rows tall enough for their wrapped labels: the chart
+    // grows past its 16:9 shape when they need more room.
+    const minHeight =
+      fontFamily !== null && isHorizontal
+        ? data.length * sideRowHeight(side.lines) +
+          (valueAxisLabel
+            ? CATEGORY_AXIS_HEIGHT_WITH_LABEL
+            : CATEGORY_AXIS_HEIGHT) +
+          CHART_MARGIN * 2
+        : undefined;
     const formatMarker =
       tooltipValueFormatter ?? valueFormatter ?? ((v: number) => String(v));
     // A line across the bars sits on the value axis: y for upright bars, x
@@ -187,10 +228,16 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       : undefined;
 
     return (
-      <div ref={ref} className={cn(S.root, className)} {...props}>
+      <div ref={setRoot} className={cn(S.root, className)} {...props}>
         <ChartContainer
           config={config}
-          style={height ? { height: `${height}px` } : undefined}
+          style={
+            height
+              ? { height: `${height}px` }
+              : minHeight
+                ? { minHeight: `${minHeight}px` }
+                : undefined
+          }
         >
           <RechartsBarChart
             data={data}
@@ -234,8 +281,16 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   tickLine={false}
                   axisLine={axisLine}
                   tickFormatter={categoryTickFormatter}
-                  // Room for the rotated title beside the category names.
-                  width={categoryAxisLabel ? 96 : 80}
+                  // Every category keeps its full label beside its bar.
+                  interval={0}
+                  tick={
+                    <SideCategoryTick
+                      labelWidth={side.labelWidth}
+                      fontsVersion={fontsVersion}
+                      fontFamily={fontFamily ?? ''}
+                    />
+                  }
+                  width={sideAxisWidth(side.labelWidth, !!categoryAxisLabel)}
                 >
                   {categoryLabel}
                 </YAxis>
@@ -258,6 +313,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                       onRemove={onTickRemove}
                       widestWord={widestWord}
                       fontsVersion={fontsVersion}
+                      fontFamily={fontFamily ?? ''}
                     />
                   }
                   height={
