@@ -160,11 +160,11 @@ describe('BarChart category labels (upright bars)', () => {
     const ticks = tickTexts(container);
     expect(ticks.length).toBeGreaterThan(1);
     expect(ticks.length).toBeLessThan(days.length);
-    // The first bar keeps its label; none is cut to a single letter.
-    expect(ticks[0].textContent).toBe('2026-01-01');
+    // The last (latest) bar keeps its label; none is cut short.
+    expect(ticks[ticks.length - 1].textContent).toBe('2026-01-40');
     ticks.forEach(t => {
       const first = t.querySelector('tspan')?.textContent ?? '';
-      expect(first.replace('…', '').length).toBeGreaterThan(1);
+      expect(first).not.toContain('…');
     });
   });
 

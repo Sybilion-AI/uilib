@@ -33,6 +33,12 @@ describe('wrapLabel', () => {
     });
   });
 
+  it('never cuts a character in half', () => {
+    const { lines } = wrapLabel('📦📦📦📦📦📦', 50, 3, measure);
+    expect(lines[0]).toBe('📦📦…');
+    expect(lines[0].isWellFormed()).toBe(true);
+  });
+
   it('ends the last allowed line in an ellipsis', () => {
     expect(wrapLabel('a b c d e', 30, 2, measure)).toEqual({
       lines: ['a b', 'c…'],

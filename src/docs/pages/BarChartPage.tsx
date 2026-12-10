@@ -133,7 +133,7 @@ export default function BarChartPage() {
       <PageContentSection>
         <SectionHeader
           title="Long category labels"
-          description="Every bar keeps its label; long ones wrap onto up to three lines."
+          description="Every bar keeps its label; long ones wrap onto up to three lines. Bars under 32px wide label every n-th bar."
           withMargin
         />
         <BarChart

@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { forwardRef, useCallback, useMemo, useState } from 'react';
+import { forwardRef, useCallback, useMemo, useRef, useState } from 'react';
 
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
@@ -28,6 +28,7 @@ import {
   CategoryTick,
   categoryLabelSlot,
 } from './CategoryTick';
+import { useFontsVersion } from './wrapLabel';
 
 const STACK_ID = 'stack';
 /** Over the bars (recharts 3 draws bars at 300, lines at 400). */
@@ -99,22 +100,34 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
 
     const isHorizontal = orientation === 'horizontal';
     // Lines each upright category label wrapped onto, by tick index; the
-    // axis grows to fit the tallest.
-    const [tickLines, setTickLines] = useState<Record<number, number>>({});
-    const onTickLines = useCallback((index: number, lines: number) => {
-      setTickLines(prev =>
-        prev[index] === lines ? prev : { ...prev, [index]: lines },
-      );
-    }, []);
-    const onTickRemove = useCallback((index: number) => {
-      setTickLines(prev => {
-        if (!(index in prev)) return prev;
-        const next = { ...prev };
-        delete next[index];
-        return next;
+    // axis grows to fit the tallest. Kept in a ref so a tick's report costs
+    // nothing unless the tallest changes.
+    const tickLines = useRef(new Map<number, number>());
+    const [categoryLines, setCategoryLines] = useState(1);
+    const updateCategoryLines = useCallback(() => {
+      let tallest = 1;
+      tickLines.current.forEach(lines => {
+        if (lines > tallest) tallest = lines;
       });
+      setCategoryLines(tallest);
     }, []);
-    const categoryLines = Math.max(1, ...Object.values(tickLines));
+    const onTickLines = useCallback(
+      (index: number, lines: number) => {
+        if (tickLines.current.get(index) === lines) return;
+        tickLines.current.set(index, lines);
+        updateCategoryLines();
+      },
+      [updateCategoryLines],
+    );
+    const onTickRemove = useCallback(
+      (index: number) => {
+        if (tickLines.current.delete(index)) updateCategoryLines();
+      },
+      [updateCategoryLines],
+    );
+    // Label widths are measured in the page's font: measure again once a
+    // web font has loaded.
+    const fontsVersion = useFontsVersion();
     const labelSlot = useMemo(
       () =>
         isHorizontal
@@ -127,7 +140,8 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   : String(value);
               }),
             ),
-      [isHorizontal, data, categoryKey, categoryTickFormatter],
+      // fontsVersion: measure again with the loaded font.
+      [isHorizontal, data, categoryKey, categoryTickFormatter, fontsVersion],
     );
     const formatMarker =
       tooltipValueFormatter ?? valueFormatter ?? ((v: number) => String(v));
@@ -231,6 +245,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                       onLines={onTickLines}
                       onRemove={onTickRemove}
                       labelSlot={labelSlot}
+                      fontsVersion={fontsVersion}
                     />
                   }
                   height={

@@ -31,6 +31,8 @@ export type CategoryTickProps = Partial<XAxisTickContentProps> & {
    * from `categoryLabelSlot`.
    */
   labelSlot?: number;
+  /** Changes when web fonts finish loading, so the label is measured again. */
+  fontsVersion?: number;
 };
 
 const measure = (text: string) => measureLabel(text, TICK_FONT_SIZE);
@@ -68,6 +70,7 @@ export function CategoryTick({
   onLines,
   onRemove,
   labelSlot = MIN_LABEL_SLOT,
+  fontsVersion = 0,
 }: CategoryTickProps) {
   const value = payload?.value;
   const text = tickFormatter
@@ -77,17 +80,20 @@ export function CategoryTick({
     Number(width) > 0 && Number(visibleTicksCount) > 0
       ? Number(width) / Number(visibleTicksCount)
       : 0;
-  // Label every `step`-th bar when bars are too narrow for a label each.
+  // Label every `step`-th bar when bars are too narrow for a label each,
+  // counted back from the last bar, so the latest category keeps its label.
   const step =
     barSlot > 0 && barSlot < MIN_LABEL_SLOT
       ? Math.ceil(Math.max(labelSlot, MIN_LABEL_SLOT) / barSlot)
       : 1;
-  const shown = index % step === 0;
+  const count = Number(visibleTicksCount) || 1;
+  const shown = (count - 1 - index) % step === 0;
   // 0 when the axis has no width yet (or on the server): one line, uncut.
   const maxWidth = barSlot > 0 ? barSlot * step - TICK_GAP : 0;
   const { lines, truncated } = useMemo(
     () => wrapLabel(text, maxWidth, CATEGORY_TICK_MAX_LINES, measure),
-    [text, maxWidth],
+    // fontsVersion: measure again with the loaded font.
+    [text, maxWidth, fontsVersion],
   );
   const lineCount = shown ? lines.length : 1;
 

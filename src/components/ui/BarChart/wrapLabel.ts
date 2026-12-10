@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 /** Measures a string's rendered width in px. */
 export type MeasureText = (text: string) => number;
 
@@ -5,15 +7,18 @@ const ELLIPSIS = '…';
 
 /** Cuts `text` so that it plus "…" fits `maxWidth` (at least one character). */
 function cutToFit(text: string, maxWidth: number, measure: MeasureText) {
+  // By characters, not UTF-16 units, so an emoji is never cut in half.
+  const chars = Array.from(text);
+  const prefix = (n: number) => chars.slice(0, n).join('');
   // Longest prefix that fits, by binary search (each measure is a layout).
   let lo = 1;
-  let hi = text.length;
+  let hi = chars.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (measure(text.slice(0, mid) + ELLIPSIS) <= maxWidth) lo = mid;
+    if (measure(prefix(mid) + ELLIPSIS) <= maxWidth) lo = mid;
     else hi = mid - 1;
   }
-  return text.slice(0, lo).trimEnd() + ELLIPSIS;
+  return prefix(lo).trimEnd() + ELLIPSIS;
 }
 
 export interface WrappedLabel {
@@ -106,7 +111,36 @@ export function measureLabel(text: string, fontSize: string): number {
   span.textContent = text;
   const width = span.getBoundingClientRect().width;
   span.textContent = '';
-  if (cache.size > 2000) cache.clear();
-  cache.set(key, width);
+  // A width taken while a web font is still loading is the fallback font's.
+  if (document.fonts?.status !== 'loading') {
+    if (cache.size > 2000) cache.clear();
+    cache.set(key, width);
+  }
   return width;
+}
+
+/**
+ * A number that goes up each time the page's web fonts finish loading,
+ * after dropping the widths measured before; use it to measure again.
+ */
+export function useFontsVersion(): number {
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+    if (!fonts?.addEventListener) return;
+    let alive = true;
+    const remeasure = () => {
+      if (!alive) return;
+      cache.clear();
+      setVersion(v => v + 1);
+    };
+    fonts.addEventListener('loadingdone', remeasure);
+    // Fonts that were loading when the chart mounted.
+    if (fonts.status === 'loading') void fonts.ready.then(remeasure);
+    return () => {
+      alive = false;
+      fonts.removeEventListener('loadingdone', remeasure);
+    };
+  }, []);
+  return version;
 }
