@@ -5,9 +5,15 @@ const ELLIPSIS = '…';
 
 /** Cuts `text` so that it plus "…" fits `maxWidth` (at least one character). */
 function cutToFit(text: string, maxWidth: number, measure: MeasureText) {
-  let end = text.length;
-  while (end > 1 && measure(text.slice(0, end) + ELLIPSIS) > maxWidth) end--;
-  return text.slice(0, end).trimEnd() + ELLIPSIS;
+  // Longest prefix that fits, by binary search (each measure is a layout).
+  let lo = 1;
+  let hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (measure(text.slice(0, mid) + ELLIPSIS) <= maxWidth) lo = mid;
+    else hi = mid - 1;
+  }
+  return text.slice(0, lo).trimEnd() + ELLIPSIS;
 }
 
 export interface WrappedLabel {
@@ -20,8 +26,8 @@ export interface WrappedLabel {
  * Splits a label into lines no wider than `maxWidth`, breaking between
  * words, onto at most `maxLines` lines. A word wider than a line on its own
  * is cut and ends in "…", and so does the last line when the label needs
- * more lines than allowed. With no room to measure (`maxWidth` ≤ 0) the
- * label stays on one line.
+ * more lines than allowed. With no width known (`maxWidth` ≤ 0, before
+ * layout or on the server) the label stays on one line.
  */
 export function wrapLabel(
   text: string,

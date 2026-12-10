@@ -12,15 +12,43 @@ export const CATEGORY_TICK_LINE_HEIGHT = 16;
 const TICK_FONT_SIZE = '0.75rem';
 /** Room kept free between two neighbouring labels, in px. */
 const TICK_GAP = 8;
+/**
+ * Bars narrower than this (px) don't each get a label: only every n-th bar
+ * is labelled, each label taking n bars' room (`labelSlot`), so a dense
+ * chart shows labels that can be read rather than all cut to "J…".
+ */
+export const MIN_LABEL_SLOT = 32;
+/** Widest room a label of a dense chart is given, in px. */
+const MAX_LABEL_SLOT = 96;
 
 export type CategoryTickProps = Partial<XAxisTickContentProps> & {
   /** Called with this tick's index and the number of lines it drew. */
   onLines?: (index: number, lines: number) => void;
   /** Called with this tick's index when it unmounts. */
   onRemove?: (index: number) => void;
+  /**
+   * Room (px) a label needs on a dense chart: its longest word plus the gap,
+   * from `categoryLabelSlot`.
+   */
+  labelSlot?: number;
 };
 
 const measure = (text: string) => measureLabel(text, TICK_FONT_SIZE);
+
+/**
+ * Room a label of a dense chart needs so its longest word is not cut: the
+ * widest word of all the labels plus the gap, kept between MIN_LABEL_SLOT
+ * and MAX_LABEL_SLOT.
+ */
+export function categoryLabelSlot(labels: string[]): number {
+  let widest = 0;
+  for (const label of labels) {
+    for (const word of label.split(/\s+/)) {
+      if (word) widest = Math.max(widest, measure(word));
+    }
+  }
+  return Math.min(Math.max(widest + TICK_GAP, MIN_LABEL_SLOT), MAX_LABEL_SLOT);
+}
 
 /**
  * An upright bar chart's category label: it wraps between words onto up to
@@ -39,51 +67,61 @@ export function CategoryTick({
   fill,
   onLines,
   onRemove,
+  labelSlot = MIN_LABEL_SLOT,
 }: CategoryTickProps) {
   const value = payload?.value;
   const text = tickFormatter
     ? tickFormatter(value, index)
     : String(value ?? '');
-  const slot =
+  const barSlot =
     Number(width) > 0 && Number(visibleTicksCount) > 0
       ? Number(width) / Number(visibleTicksCount)
       : 0;
+  // Label every `step`-th bar when bars are too narrow for a label each.
+  const step =
+    barSlot > 0 && barSlot < MIN_LABEL_SLOT
+      ? Math.ceil(Math.max(labelSlot, MIN_LABEL_SLOT) / barSlot)
+      : 1;
+  const shown = index % step === 0;
+  // 0 when the axis has no width yet (or on the server): one line, uncut.
+  const maxWidth = barSlot > 0 ? barSlot * step - TICK_GAP : 0;
   const { lines, truncated } = useMemo(
-    () =>
-      wrapLabel(
-        text,
-        slot > TICK_GAP ? slot - TICK_GAP : 0,
-        CATEGORY_TICK_MAX_LINES,
-        measure,
-      ),
-    [text, slot],
+    () => wrapLabel(text, maxWidth, CATEGORY_TICK_MAX_LINES, measure),
+    [text, maxWidth],
   );
+  const lineCount = shown ? lines.length : 1;
 
   useLayoutEffect(() => {
-    onLines?.(index, lines.length);
-  }, [index, lines.length, onLines]);
+    onLines?.(index, lineCount);
+  }, [index, lineCount, onLines]);
   useLayoutEffect(() => () => onRemove?.(index), [index, onRemove]);
 
+  if (!shown) return null;
+
   return (
-    <text
-      x={x}
-      y={y}
-      className="recharts-text recharts-cartesian-axis-tick-value"
-      textAnchor="middle"
-      fill={fill}
-      style={{ fontSize: TICK_FONT_SIZE }}
-    >
+    // The full label of a cut one is the group's title (hover), kept out of
+    // the text itself so it is not read twice.
+    <g>
       {truncated && <title>{text}</title>}
-      {lines.map((line, i) => (
-        <tspan
-          key={i}
-          x={x}
-          // The first line hangs below the axis, as recharts' own tick does.
-          dy={i === 0 ? '0.71em' : CATEGORY_TICK_LINE_HEIGHT}
-        >
-          {line}
-        </tspan>
-      ))}
-    </text>
+      <text
+        x={x}
+        y={y}
+        className="recharts-text recharts-cartesian-axis-tick-value"
+        textAnchor="middle"
+        fill={fill}
+        style={{ fontSize: TICK_FONT_SIZE }}
+      >
+        {lines.map((line, i) => (
+          <tspan
+            key={i}
+            x={x}
+            // The first line hangs below the axis, as recharts' own tick does.
+            dy={i === 0 ? '0.71em' : CATEGORY_TICK_LINE_HEIGHT}
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </g>
   );
 }

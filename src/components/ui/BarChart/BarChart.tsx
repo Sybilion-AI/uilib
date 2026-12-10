@@ -23,7 +23,11 @@ import {
 
 import S from './BarChart.styl';
 import { BarChartProps, BarChartSeries } from './BarChart.types';
-import { CATEGORY_TICK_LINE_HEIGHT, CategoryTick } from './CategoryTick';
+import {
+  CATEGORY_TICK_LINE_HEIGHT,
+  CategoryTick,
+  categoryLabelSlot,
+} from './CategoryTick';
 
 const STACK_ID = 'stack';
 /** Over the bars (recharts 3 draws bars at 300, lines at 400). */
@@ -111,6 +115,20 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       });
     }, []);
     const categoryLines = Math.max(1, ...Object.values(tickLines));
+    const labelSlot = useMemo(
+      () =>
+        isHorizontal
+          ? 0
+          : categoryLabelSlot(
+              data.map(row => {
+                const value = row[categoryKey] ?? '';
+                return categoryTickFormatter
+                  ? categoryTickFormatter(value)
+                  : String(value);
+              }),
+            ),
+      [isHorizontal, data, categoryKey, categoryTickFormatter],
+    );
     const formatMarker =
       tooltipValueFormatter ?? valueFormatter ?? ((v: number) => String(v));
     // A line across the bars sits on the value axis: y for upright bars, x
@@ -212,6 +230,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                     <CategoryTick
                       onLines={onTickLines}
                       onRemove={onTickRemove}
+                      labelSlot={labelSlot}
                     />
                   }
                   height={

@@ -135,9 +135,37 @@ describe('BarChart category labels (upright bars)', () => {
     const first = tickTexts(container)[0];
     const firstLine = first.querySelector('tspan')?.textContent ?? '';
     expect(firstLine.endsWith('…')).toBe(true);
-    expect(first.querySelector('title')?.textContent).toBe(LONG_LABELS[0]);
+    expect(first.parentElement?.querySelector('title')?.textContent).toBe(
+      LONG_LABELS[0],
+    );
+    expect(first.textContent).not.toContain(LONG_LABELS[0]);
     // Still a label under every bar.
     expect(tickTexts(container)).toHaveLength(LONG_LABELS.length);
+  });
+
+  it('labels every n-th bar when bars are too narrow for a label each', () => {
+    mockChartWidth = 600;
+    const days = Array.from({ length: 40 }, (_, i) => ({
+      day: `2026-01-${String(i + 1).padStart(2, '0')}`,
+      value: i,
+    }));
+    const { container } = render(
+      <BarChart
+        data={days}
+        categoryKey="day"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const ticks = tickTexts(container);
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(ticks.length).toBeLessThan(days.length);
+    // The first bar keeps its label; none is cut to a single letter.
+    expect(ticks[0].textContent).toBe('2026-01-01');
+    ticks.forEach(t => {
+      const first = t.querySelector('tspan')?.textContent ?? '';
+      expect(first.replace('…', '').length).toBeGreaterThan(1);
+    });
   });
 
   it('keeps short labels on one line', () => {
