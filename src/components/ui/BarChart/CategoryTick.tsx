@@ -25,7 +25,7 @@ const MAX_TILTED_WIDTH = 120;
 const TILT_ANGLE = -45;
 const SIN_TILT = Math.SQRT1_2;
 /** Room recharts keeps between the axis line and its labels, in px. */
-const TICK_OFFSET = 4;
+const TICK_OFFSET = 8;
 /** recharts' x axis height, in px, which holds one line of labels. */
 const ONE_LINE_AXIS_HEIGHT = 30;
 
