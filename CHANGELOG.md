@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.9.4](https://github.com/Sybilion-AI/uilib/compare/v1.9.3...v1.9.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **PageXScroll, Table:** export mode shows a wide table whole (ENG-2798) ([#38](https://github.com/Sybilion-AI/uilib/issues/38)) ([9a57721](https://github.com/Sybilion-AI/uilib/commit/9a5772136ea86c8396031f0107fdacc7d8bcd477))
+
 ### [1.9.3](https://github.com/Sybilion-AI/uilib/compare/v1.9.2...v1.9.3) (2026-12-10)
 
 ### [1.9.2](https://github.com/Sybilion-AI/uilib/compare/v1.9.1...v1.9.2) (2026-12-10)
