@@ -21,6 +21,10 @@ const MAX_SIDE_LABEL_WIDTH = 160;
  * (with the full label on hover), so the bars keep their room.
  */
 const MAX_SIDE_WORD_WIDTH = 240;
+/** Most of the chart's width the label column takes, so bars keep room. */
+const MAX_SIDE_COLUMN_SHARE = 0.4;
+/** Most lines a side label wraps onto; the rest ends in "…". */
+const MAX_SIDE_LINES = 4;
 /** Room between a side label and its bar, and before the label, in px. */
 const SIDE_LABEL_GAP = 12;
 /** Room for the category axis title beside the labels, in px. */
@@ -33,7 +37,7 @@ const ROW_PADDING = 12;
 export interface SideLabelLayout {
   /** Some label is long: draw the bars sideways. */
   long: boolean;
-  /** Width a side label wraps at, in px; no word is wider, so none is cut. */
+  /** Width a side label wraps at, in px. */
   labelWidth: number;
   /** Most lines one side label takes. */
   lines: number;
@@ -44,11 +48,13 @@ export interface SideLabelLayout {
  * the label column, up to MAX_SIDE_LABEL_WIDTH (but never narrower than the
  * widest word, up to MAX_SIDE_WORD_WIDTH), and longer labels wrap between
  * words inside it. Labels are long when one is wider than LONG_LABEL_WIDTH
- * and there are at most MAX_SIDEWAYS_BARS of them.
+ * and there are at most MAX_SIDEWAYS_BARS of them. On a narrow chart the
+ * column takes at most MAX_SIDE_COLUMN_SHARE of `chartWidth`.
  */
 export function sideLabelLayout(
   labels: string[],
   fontFamily = '',
+  chartWidth = 0,
 ): SideLabelLayout {
   const measure = labelMeasure(fontFamily);
   let widestLabel = 0;
@@ -59,16 +65,21 @@ export function sideLabelLayout(
       if (word) widestWord = Math.max(widestWord, measure(word));
     }
   }
-  const labelWidth = Math.max(
-    Math.min(widestWord, MAX_SIDE_WORD_WIDTH),
-    Math.min(widestLabel, MAX_SIDE_LABEL_WIDTH),
+  const labelWidth = Math.min(
+    Math.max(
+      Math.min(widestWord, MAX_SIDE_WORD_WIDTH),
+      Math.min(widestLabel, MAX_SIDE_LABEL_WIDTH),
+    ),
+    chartWidth > 0
+      ? Math.max(LONG_LABEL_WIDTH, chartWidth * MAX_SIDE_COLUMN_SHARE)
+      : Infinity,
   );
   let lines = 1;
   if (labelWidth > 0) {
     for (const label of labels) {
       lines = Math.max(
         lines,
-        wrapLabel(label, labelWidth, Infinity, measure).lines.length,
+        wrapLabel(label, labelWidth, MAX_SIDE_LINES, measure).lines.length,
       );
     }
   }
@@ -115,12 +126,17 @@ export function SideCategoryTick({
   const text = tickFormatter
     ? tickFormatter(value, index)
     : String(value ?? '');
-  const { lines, truncated } = wrapLabel(text, labelWidth, Infinity, measure);
+  const { lines, truncated } = wrapLabel(
+    text,
+    labelWidth,
+    MAX_SIDE_LINES,
+    measure,
+  );
   const top = Number(y) - ((lines.length - 1) * CATEGORY_TICK_LINE_HEIGHT) / 2;
 
   return (
-    // Only a word wider than MAX_SIDE_WORD_WIDTH is cut: the full label is
-    // the group's title (hover).
+    // Only a word wider than the column, or a label past MAX_SIDE_LINES, is
+    // cut: the full label is the group's title (hover).
     <g>
       {truncated && <title>{text}</title>}
       <text

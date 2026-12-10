@@ -36,6 +36,7 @@ import {
   widestLabelWord,
 } from './CategoryTick';
 import {
+  MAX_SIDEWAYS_BARS,
   SideCategoryTick,
   sideAxisWidth,
   sideLabelLayout,
@@ -126,10 +127,17 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       [ref],
     );
     const [fontFamily, setFontFamily] = useState<string | null>(null);
+    // The chart's width, so sideways labels leave the bars room.
+    const [chartWidth, setChartWidth] = useState(0);
     useEffect(() => {
-      setFontFamily(
-        rootRef.current ? getComputedStyle(rootRef.current).fontFamily : '',
+      const root = rootRef.current;
+      setFontFamily(root ? getComputedStyle(root).fontFamily : '');
+      if (!root || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(([entry]) =>
+        setChartWidth(Math.round(entry.contentRect.width)),
       );
+      observer.observe(root);
+      return () => observer.disconnect();
     }, []);
     const fontsVersion = useFontsVersion();
     const { widestWord, side } = useMemo(() => {
@@ -141,10 +149,17 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       });
       return {
         widestWord: widestLabelWord(labels, fontFamily ?? ''),
-        side: sideLabelLayout(labels, fontFamily ?? ''),
+        side: sideLabelLayout(labels, fontFamily ?? '', chartWidth),
       };
       // fontsVersion: measure again with the loaded font.
-    }, [data, categoryKey, categoryTickFormatter, fontsVersion, fontFamily]);
+    }, [
+      data,
+      categoryKey,
+      categoryTickFormatter,
+      fontsVersion,
+      fontFamily,
+      chartWidth,
+    ]);
     // Long labels read in full beside sideways bars, never cut: an upright
     // chart with a long label turns its bars sideways by itself.
     // Decided once the chart's font is known, so it does not flip after.
@@ -187,10 +202,13 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       },
       [tally, updateTallest],
     );
-    // Sideways bars get rows tall enough for their wrapped labels: the chart
-    // grows past its 16:9 shape when they need more room.
+    // Up to MAX_SIDEWAYS_BARS sideways bars get rows tall enough for their
+    // wrapped labels: the chart grows past its 16:9 shape or given height
+    // when they need more room. More bars keep the height and recharts
+    // labels as many as fit.
+    const sideRowsFit = data.length <= MAX_SIDEWAYS_BARS;
     const minHeight =
-      fontFamily !== null && isHorizontal
+      fontFamily !== null && isHorizontal && sideRowsFit
         ? data.length * sideRowHeight(side.lines) +
           (valueAxisLabel
             ? CATEGORY_AXIS_HEIGHT_WITH_LABEL
@@ -286,7 +304,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   axisLine={axisLine}
                   tickFormatter={categoryTickFormatter}
                   // Every category keeps its full label beside its bar.
-                  interval={0}
+                  interval={sideRowsFit ? 0 : undefined}
                   tick={
                     <SideCategoryTick
                       labelWidth={side.labelWidth}
