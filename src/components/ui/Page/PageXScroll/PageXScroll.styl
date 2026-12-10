@@ -16,8 +16,8 @@
     height 100%
 
 // Export mode (ENG-2798). A screenshot export marks the captured tree with
-// `data-pdf-export`, and print gets the same rules: a row that holds a Table
-// neither scrolls nor clips, has no scrollbar and no edge fade, so the table
+// `data-pdf-export`, and print gets the same rules: a row whose content is a
+// Table neither scrolls nor clips, has no scrollbar and no edge fade, so the table
 // (whose cells wrap there) shows whole. Only a Table's row: content that
 // cannot wrap, such as a PageTabs strip, keeps scrolling and stays inside.
 // !important: Scroll's own `.x .inner { overflow-x: auto }` and its mask have
@@ -26,7 +26,7 @@
 exportMode()
   max-width 100%
 
-  .inner
+  > .inner
     overflow visible !important
     -webkit-mask-image none !important
     mask-image none !important
@@ -35,9 +35,9 @@ exportMode()
   > :not(.inner)
     display none !important
 
-[data-pdf-export] .root:has([data-slot='table'])
+[data-pdf-export] .root:has(> .inner > [data-slot='table'])
   exportMode()
 
 @media print
-  .root:has([data-slot='table'])
+  .root:has(> .inner > [data-slot='table'])
     exportMode()

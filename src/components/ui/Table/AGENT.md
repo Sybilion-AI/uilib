@@ -17,4 +17,4 @@ Table is a set of semantic primitives — Table, TableHeader, TableBody, TableRo
 
 ## Export and print
 
-- Under an ancestor with `data-pdf-export`, and in print, cells wrap between words so a wide table fits the page. Wrap it in `PageXScroll` for the screen; that row stops scrolling there (see `Page/AGENT.md`, "PageXScroll export mode").
+- Under an ancestor with `data-pdf-export`, and in print, cells wrap between words (never inside a number) so a wide table fits the page; one word wider than the page still runs past it. Wrap it in `PageXScroll` for the screen; that row stops scrolling there (see `Page/AGENT.md`, "PageXScroll export mode").

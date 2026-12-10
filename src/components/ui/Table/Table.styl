@@ -140,7 +140,8 @@
 // Export mode (ENG-2798): under `data-pdf-export` (a screenshot export) and
 // in print, cells wrap between words, so a wide table fits the page instead
 // of being cut at its right edge. `break-word`, not `anywhere`: a number is
-// never split across lines to make a column narrower.
+// never split across lines to make a column narrower. The cost: one word
+// wider than the page (a long id or URL) still runs past the right edge.
 exportCells()
   .tableHead
   .tableCell

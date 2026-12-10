@@ -37,13 +37,13 @@ describe('export mode', () => {
     ['data-pdf-export', '[data-pdf-export] ', (css: string) => css],
     ['print', '', printBlock],
   ])('under %s', (_name, prefix, scope) => {
-    it('a PageXScroll holding a Table neither scrolls nor fades, and hides its scrollbar', () => {
+    it('a PageXScroll whose content is a Table neither scrolls nor fades, and hides its scrollbar', () => {
       const css = scope(scrollCss);
-      const inner = rule(css, `${prefix}.root:has([data-slot='table']) .inner`);
+      const inner = rule(css, `${prefix}.root:has(> .inner > [data-slot='table']) > .inner`);
       expect(inner).toMatch(/overflow: visible !important/);
       expect(inner).toMatch(/(^|[^-])mask-image: none !important/);
       expect(inner).toMatch(/-webkit-mask-image: none !important/);
-      expect(rule(css, `${prefix}.root:has([data-slot='table']) > :not(.inner)`)).toMatch(
+      expect(rule(css, `${prefix}.root:has(> .inner > [data-slot='table']) > :not(.inner)`)).toMatch(
         /display: none !important/,
       );
     });
@@ -60,7 +60,9 @@ describe('export mode', () => {
 
   it('leaves a row without a Table (a PageTabs strip) scrolling', () => {
     for (const m of scrollCss.matchAll(/([^{}]+)\{[^{}]*overflow: visible/g)) {
-      expect(m[1]).toContain(":has([data-slot='table'])");
+      // Its own content is the table, and only its own inner box changes,
+      // so a nested row (a PageTabs strip beside the table) keeps scrolling.
+      expect(m[1]).toContain(":has(> .inner > [data-slot='table']) > .inner");
     }
   });
 
