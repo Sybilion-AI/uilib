@@ -38,6 +38,19 @@ const ACCURACY_SERIES: BarChartSeries[] = [
 
 const formatPercent = (value: number) => `${value}%`;
 
+// Seven invented cost drivers: every bar keeps its label, long ones wrap.
+const COST_DRIVERS: BarChartDatum[] = [
+  { driver: 'Feedstock price change', impact: 12 },
+  { driver: 'Energy surcharge', impact: 7 },
+  { driver: 'Freight and logistics', impact: 5 },
+  { driver: 'Currency effect', impact: -3 },
+  { driver: 'Conversion cost', impact: 4 },
+  { driver: 'Packaging materials', impact: 2 },
+  { driver: 'Supplier margin', impact: 6 },
+];
+
+const DRIVER_SERIES: BarChartSeries[] = [{ key: 'impact', label: 'Impact' }];
+
 // An invented should-cost: what a kilo is made of, against the contract.
 const COST_STACK: BarChartDatum[] = [
   {
@@ -114,6 +127,21 @@ export default function BarChartPage() {
           categoryKey="month"
           series={REGION_SERIES}
           mode="stacked"
+          height={280}
+        />
+      </PageContentSection>
+      <PageContentSection>
+        <SectionHeader
+          title="Long category labels"
+          description="Every bar keeps its label; long ones wrap onto up to three lines."
+          withMargin
+        />
+        <BarChart
+          data={COST_DRIVERS}
+          categoryKey="driver"
+          series={DRIVER_SERIES}
+          valueFormatter={formatPercent}
+          showLegend={false}
           height={280}
         />
       </PageContentSection>

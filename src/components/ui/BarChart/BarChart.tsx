@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { forwardRef, useMemo } from 'react';
+import { forwardRef, useCallback, useMemo, useState } from 'react';
 
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
@@ -23,6 +23,7 @@ import {
 
 import S from './BarChart.styl';
 import { BarChartProps, BarChartSeries } from './BarChart.types';
+import { CATEGORY_TICK_LINE_HEIGHT, CategoryTick } from './CategoryTick';
 
 const STACK_ID = 'stack';
 /** Over the bars (recharts 3 draws bars at 300, lines at 400). */
@@ -31,6 +32,8 @@ const MARKER_Z_INDEX = 500;
 const MARKER_LABEL_TOP_MARGIN = 20;
 /** Room for an axis title beside the ticks (recharts' default is 30). */
 const CATEGORY_AXIS_HEIGHT_WITH_LABEL = 44;
+/** recharts' default height of an x axis. */
+const CATEGORY_AXIS_HEIGHT = 30;
 
 const isNegative = (v: unknown) => typeof v === 'number' && v < 0;
 
@@ -91,6 +94,23 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       : undefined;
 
     const isHorizontal = orientation === 'horizontal';
+    // Lines each upright category label wrapped onto, by tick index; the
+    // axis grows to fit the tallest.
+    const [tickLines, setTickLines] = useState<Record<number, number>>({});
+    const onTickLines = useCallback((index: number, lines: number) => {
+      setTickLines(prev =>
+        prev[index] === lines ? prev : { ...prev, [index]: lines },
+      );
+    }, []);
+    const onTickRemove = useCallback((index: number) => {
+      setTickLines(prev => {
+        if (!(index in prev)) return prev;
+        const next = { ...prev };
+        delete next[index];
+        return next;
+      });
+    }, []);
+    const categoryLines = Math.max(1, ...Object.values(tickLines));
     const formatMarker =
       tooltipValueFormatter ?? valueFormatter ?? ((v: number) => String(v));
     // A line across the bars sits on the value axis: y for upright bars, x
@@ -185,10 +205,20 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   tickLine={false}
                   axisLine={axisLine}
                   tickFormatter={categoryTickFormatter}
+                  // Every category keeps its label (recharts would drop the
+                  // ones that overlap); long ones wrap instead.
+                  interval={0}
+                  tick={
+                    <CategoryTick
+                      onLines={onTickLines}
+                      onRemove={onTickRemove}
+                    />
+                  }
                   height={
-                    categoryAxisLabel
+                    (categoryAxisLabel
                       ? CATEGORY_AXIS_HEIGHT_WITH_LABEL
-                      : undefined
+                      : CATEGORY_AXIS_HEIGHT) +
+                    (categoryLines - 1) * CATEGORY_TICK_LINE_HEIGHT
                   }
                 >
                   {categoryLabel}
