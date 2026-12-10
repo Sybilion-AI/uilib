@@ -88,7 +88,7 @@ Sticky-style page title row: breadcrumbs (optional sidebar trigger in full app),
 
 ### PageXScroll export mode
 
-Under an ancestor with the `data-pdf-export` attribute and in print, a `PageXScroll` whose content is a `Table` neither scrolls nor clips: no scrollbar, no edge fade. `Table` cells wrap there too (between words), so a wide table fits the width and shows every column, unless one word is wider than the page. Any other row (a `PageTabs` strip, a row of cards) keeps scrolling. Set the attribute on the off-screen clone a screenshot export captures, not on the live page: every table under it reflows while it is set.
+Under an ancestor with the `data-pdf-export` attribute and in print, a `PageXScroll` whose content is a `Table` neither scrolls nor clips: no scrollbar, no edge fade. `Table` cells wrap there too (between words), so a wide table fits the width and shows every column, as long as its narrowest layout (each column as wide as its longest word, plus cell padding and the row's `--page-x-padding` spacers) fits the page; past that, the right-hand columns are still cut. Any other row (a `PageTabs` strip, a row of cards) keeps scrolling. Set the attribute on the off-screen clone a screenshot export captures, not on the live page: every table under it reflows while it is set.
 
 ## Column layout recipes
 
