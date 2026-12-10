@@ -2,7 +2,7 @@ import { createRef } from 'react';
 
 import { TextWithDeferTooltip } from '#uilib/components/ui/TextWithDeferTooltip';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 // Radix sizes the arrow with ResizeObserver; jsdom has none.
 class ResizeObserverMock {
@@ -32,6 +32,10 @@ function makeOverflowing(el: HTMLElement) {
   Object.defineProperty(el, 'scrollWidth', { configurable: true, value: 300 });
   Object.defineProperty(el, 'clientWidth', { configurable: true, value: 100 });
 }
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('TextWithDeferTooltip', () => {
   it('shows no tooltip when the text fits', () => {
@@ -179,5 +183,60 @@ describe('TextWithDeferTooltip', () => {
     expect(
       document.querySelector('[data-slot="tooltip-content"]'),
     ).toBeInTheDocument();
+  });
+
+  it("keeps the caller's veto after the tooltip has opened once", () => {
+    jest.useFakeTimers();
+    let block = false;
+    render(
+      <TextWithDeferTooltip
+        onPointerEnter={event => {
+          if (block) event.preventDefault();
+        }}
+      >
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
+    const trigger = document.querySelector<HTMLElement>(
+      '[data-slot="tooltip-trigger"]',
+    )!;
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).toBeInTheDocument();
+
+    fireEvent.pointerDown(trigger);
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+
+    // Prevented: neither our enter nor Radix's pointer move opens it.
+    block = true;
+    makeOverflowing(trigger);
+    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+    fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it("runs the cleanup a caller's callback ref returns", () => {
+    const cleanup = jest.fn();
+    const callerRef = jest.fn(() => cleanup);
+    const { unmount } = render(
+      <TextWithDeferTooltip ref={callerRef}>Short</TextWithDeferTooltip>,
+    );
+
+    expect(callerRef).toHaveBeenCalledWith(screen.getByText('Short'));
+    unmount();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(callerRef).not.toHaveBeenCalledWith(null);
   });
 });

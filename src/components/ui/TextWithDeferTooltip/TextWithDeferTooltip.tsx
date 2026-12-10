@@ -36,14 +36,26 @@ function TextWithDeferTooltip({
   const cachedFontSizeRef = useRef<string | null>(null);
 
   // The caller's ref gets the text element too (we measure it through ours).
+  // A callback ref's cleanup (React 19) is kept and run on detach.
   const setRef = useCallback(
     (node: HTMLDivElement | null) => {
       ref.current = node;
-      if (typeof callerRef === 'function') callerRef(node);
-      else if (callerRef) callerRef.current = node;
+      if (typeof callerRef === 'function') {
+        const cleanup = callerRef(node);
+        if (typeof cleanup !== 'function') return undefined;
+        return () => {
+          ref.current = null;
+          cleanup();
+        };
+      }
+      if (callerRef) callerRef.current = node;
+      return undefined;
     },
     [callerRef],
   );
+  // Set by the last pointer enter the caller prevented: while set, nothing
+  // opens the tooltip, Radix's own trigger included.
+  const enterPreventedRef = useRef(false);
 
   /** Measures the text; when it overflows, sizes the tooltip and returns true. */
   const prepareTooltip = () => {
@@ -79,7 +91,7 @@ function TextWithDeferTooltip({
   };
 
   const handleOpenChange = (next: boolean) => {
-    setOpen(next && prepareTooltip());
+    setOpen(next && !enterPreventedRef.current && prepareTooltip());
   };
 
   // Pointer, not mouse, events: a pen opens it too. A touch does not, as
@@ -87,6 +99,7 @@ function TextWithDeferTooltip({
   // caller's own handler runs first and can stop it with preventDefault.
   const handlePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);
+    enterPreventedRef.current = event.defaultPrevented;
     if (event.defaultPrevented || event.pointerType === 'touch') return;
     handleOpenChange(true);
   };
