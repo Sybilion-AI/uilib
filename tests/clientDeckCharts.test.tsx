@@ -104,12 +104,16 @@ describe('resolveShadedRanges', () => {
       resolveShadedRanges(ROWS, [
         { from: '2023-01-01', to: month(0) },
         { from: month(5), to: '2025-06-01' },
+        { from: month(0), to: '2024-01-20' },
       ]),
     ).toEqual([]);
     expect(
       resolveShadedRanges(
         ['1', '2', '3'].map(date => ({ date })),
-        [{ from: -5, to: 1 }],
+        [
+          { from: -5, to: 1 },
+          { from: '', to: 2 },
+        ],
         'number',
       ),
     ).toEqual([]);

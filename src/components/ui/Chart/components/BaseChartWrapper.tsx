@@ -195,7 +195,7 @@ export interface BaseChartWrapperProps {
   /**
    * Labelled x ranges shaded behind the bands and lines (a holdout, a
    * crisis). A range whose `from` and `to` are the same date is an event,
-   * drawn as a dashed line; a longer range inside one row is a narrow band.
+   * drawn as a dashed line. Dates are the rows' own; see `resolveShadedRanges`.
    */
   shadedRanges?: ChartShadedRange[];
   /**

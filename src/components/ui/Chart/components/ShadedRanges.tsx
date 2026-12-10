@@ -48,7 +48,13 @@ const FILL_OPACITY = 0.12;
 const ONE_ROW_WIDTH = 8;
 const LABEL_STYLE = { fill: 'var(--muted-foreground)', fontSize: 12 };
 
-const asNumber = (v: unknown) => (typeof v === 'number' ? v : Number(v));
+/** A number, or NaN for anything else (a blank string is not 0). */
+const asNumber = (v: unknown) =>
+  typeof v === 'number'
+    ? v
+    : typeof v === 'string' && v.trim() !== ''
+      ? Number(v)
+      : Number.NaN;
 
 /**
  * Each range on the rows it covers. On a category axis dates compare as text,
@@ -57,9 +63,9 @@ const asNumber = (v: unknown) => (typeof v === 'number' ? v : Number(v));
  * `to` row's point. An event (`from` = `to`) must name a row's date; on a
  * monthly chart, give the month's row date (`2022-02-01`), not the day. On a
  * number axis a range is clipped to the rows' span. A range that covers no
- * row, or an event on no row, is left out; so is a longer range the rows cut
- * down to one row at their edge. A longer range inside one row is a narrow
- * band.
+ * row (one between two rows' dates included), or an event on no row, is left
+ * out. A longer range that covers exactly one inner row is a narrow band; one
+ * that covers only the first or last row is left out.
  */
 export function resolveShadedRanges(
   rows: readonly ChartDataPoint[],
@@ -115,10 +121,9 @@ export function resolveShadedRanges(
       }
     }
     if (x1 === undefined || x2 === undefined || x1 > x2) return;
-    const clipped = from < first || to > last;
-    // A longer range the rows cut down to their first or last row would
-    // show as a sliver at the edge: leave it out.
-    if (!isEvent && x1 === x2 && clipped) return;
+    // A longer range on only the first or last row would show as half a
+    // band at the plot's edge: leave it out.
+    if (!isEvent && x1 === x2 && (x1 === first || x1 === last)) return;
     out.push({
       key: `${i}`,
       x1,
