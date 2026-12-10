@@ -14,3 +14,29 @@
     width var(--page-x-padding)
     min-width var(--page-x-padding)
     height 100%
+
+// Export mode (ENG-2798). A screenshot export marks the captured tree with
+// `data-pdf-export`, and print gets the same rules: the row neither scrolls
+// nor clips, has no scrollbar and no edge fade, so content that fits the
+// width (a Table wraps its cells there) shows whole.
+// !important: Scroll's own `.x .inner { overflow-x: auto }` and its mask have
+// the same specificity, and an app that compiles uilib's styles itself puts
+// them in its own order.
+exportMode()
+  max-width 100%
+
+  .inner
+    overflow visible !important
+    -webkit-mask-image none !important
+    mask-image none !important
+
+  // Scroll's scrollbars: every child of the row's root but the inner box.
+  > :not(.inner)
+    display none !important
+
+[data-pdf-export] .root
+  exportMode()
+
+@media print
+  .root
+    exportMode()

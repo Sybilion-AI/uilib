@@ -86,6 +86,10 @@ Sticky-style page title row: breadcrumbs (optional sidebar trigger in full app),
 `PageContent`: column flex child, `max-width: var(--page-width)`.  
 `PageContentSection`: `grow` (default `true`) lets the section absorb remaining height in flex layouts.
 
+### PageXScroll export mode
+
+Under an ancestor with the `data-pdf-export` attribute (set it on the root a screenshot export captures) and in print, `PageXScroll` neither scrolls nor clips: no scrollbar, no edge fade. `Table` cells wrap there too, so a wide `Table` inside `PageXScroll` fits the width and shows every column. Nothing changes on screen.
+
 ## Column layout recipes
 
 | Columns        | When                          | Recipe                                                                             |

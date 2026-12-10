@@ -136,3 +136,19 @@
   gap var(--p-1)
 
   color var(--muted-foreground)
+
+// Export mode (ENG-2798): under `data-pdf-export` (a screenshot export) and
+// in print, cells wrap, and a word longer than its column breaks, so a wide
+// table fits the page instead of being cut at its right edge.
+exportCells()
+  .tableHead
+  .tableCell
+    white-space normal
+    overflow-wrap anywhere
+
+[data-pdf-export] .table
+  exportCells()
+
+@media print
+  .table
+    exportCells()
