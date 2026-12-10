@@ -1,4 +1,10 @@
-import { usePlotArea, useXAxisScale, useYAxisScale } from 'recharts';
+import {
+  DefaultZIndexes,
+  ZIndexLayer,
+  usePlotArea,
+  useXAxisScale,
+  useYAxisScale,
+} from 'recharts';
 
 /** One end label: a dot on the line's last point and its name and value. */
 export type BacktestEndLabel = {
@@ -9,6 +15,9 @@ export type BacktestEndLabel = {
   text: string;
   color: string;
 };
+
+/** Over the lines (400) and their end dots (600). */
+const END_LABELS_Z_INDEX = DefaultZIndexes.scatter + 1;
 
 /** The least room between two labels, in px (one line of 12px text). */
 const LABEL_GAP = 14;
@@ -81,22 +90,24 @@ export function BacktestEndLabels({
     plot.y + plot.height - LABEL_GAP / 2,
   );
   return (
-    <g className="backtest-end-labels">
-      {points.map((p, i) => (
-        <g key={p.key} data-end-label={p.key}>
-          <circle cx={p.x} cy={p.y} r={DOT_R} fill={p.color} />
-          <text
-            x={p.x + TEXT_DX}
-            y={textY[i]}
-            dominantBaseline="central"
-            fill={p.color}
-            fontSize={12}
-            fontWeight={500}
-          >
-            {p.text}
-          </text>
-        </g>
-      ))}
-    </g>
+    <ZIndexLayer zIndex={END_LABELS_Z_INDEX}>
+      <g className="backtest-end-labels">
+        {points.map((p, i) => (
+          <g key={p.key} data-end-label={p.key}>
+            <circle cx={p.x} cy={p.y} r={DOT_R} fill={p.color} />
+            <text
+              x={p.x + TEXT_DX}
+              y={textY[i]}
+              dominantBaseline="central"
+              fill={p.color}
+              fontSize={12}
+              fontWeight={500}
+            >
+              {p.text}
+            </text>
+          </g>
+        ))}
+      </g>
+    </ZIndexLayer>
   );
 }

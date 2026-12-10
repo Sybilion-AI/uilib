@@ -6,10 +6,16 @@ import { ReferenceArea, ReferenceLine } from 'recharts';
  * crisis), or one labelled date marked by a dashed line (`from` = `to`).
  */
 export type ChartShadedRange = {
-  /** First date, in the rows' own format (`2024-03-01`). */
-  from: string;
-  /** Last date, included. The same as `from` marks one date with a line. */
-  to: string;
+  /**
+   * First date, in the rows' own format (`2024-03-01`), or a shorter prefix
+   * of it (`2024-03`); on a number axis, a number.
+   */
+  from: string | number;
+  /**
+   * Last date, included; a prefix (`2024-03`) covers every row it starts.
+   * The same as `from` marks one date with a dashed line.
+   */
+  to: string | number;
   /** Written at the range's top left. */
   label?: string;
   /**
@@ -24,6 +30,8 @@ export type ResolvedShadedRange = {
   key: string;
   x1: string | number;
   x2: string | number;
+  /** `from` and `to` were one date: drawn as a dashed line. */
+  isEvent: boolean;
   label?: string;
   color?: string;
 };
@@ -36,6 +44,8 @@ const SHADE_Z_INDEX = 50;
 const DEFAULT_COLOR = 'var(--muted-foreground)';
 /** The grid is drawn in a layer under the chart: a light fill keeps it seen. */
 const FILL_OPACITY = 0.12;
+/** A range on a single row has no width on the axis: a band this wide. */
+const ONE_ROW_WIDTH = 8;
 const LABEL_STYLE = { fill: 'var(--muted-foreground)', fontSize: 12 };
 
 const asNumber = (v: unknown) => (typeof v === 'number' ? v : Number(v));
@@ -43,9 +53,10 @@ const asNumber = (v: unknown) => (typeof v === 'number' ? v : Number(v));
 /**
  * Each range on the rows it covers. On a category axis a range runs from the
  * first row on or after `from` to the last row on or before `to` (dates
- * compare as text, so give them in the rows' format); on a number axis it is
- * clipped to the rows' span. A range that covers no row is left out, and a
- * range of one row is a date marked by a line.
+ * compare as text, so give them in the rows' format or a prefix of it); on a
+ * number axis it is clipped to the rows' span. A range that covers no row is
+ * left out. A range whose `from` and `to` are one date is an event, marked
+ * by a dashed line; a longer range that covers one row is a narrow band.
  */
 export function resolveShadedRanges(
   rows: readonly ChartDataPoint[],
@@ -70,23 +81,40 @@ export function resolveShadedRanges(
       const x1 = Math.max(from, min);
       const x2 = Math.min(to, max);
       if (x1 > x2) return;
-      out.push({ key: `${i}`, x1, x2, label: r.label, color: r.color });
+      out.push({
+        key: `${i}`,
+        x1,
+        x2,
+        isEvent: from === to,
+        label: r.label,
+        color: r.color,
+      });
     });
     return out;
   }
   const dates = rows.map(r => r.date);
   ranges.forEach((r, i) => {
-    if (r.from > r.to) return;
-    const x1 = dates.find(d => d >= r.from);
+    const from = String(r.from);
+    const to = String(r.to);
+    // A row is in when it is on or after `from`, and its date cut to `to`'s
+    // length is on or before `to`: '2024-03-01' is in a range to '2024-03'.
+    const x1 = dates.find(d => d >= from);
     let x2: string | undefined;
     for (let j = dates.length - 1; j >= 0; j--) {
-      if (dates[j] <= r.to) {
+      if (dates[j].slice(0, to.length) <= to) {
         x2 = dates[j];
         break;
       }
     }
     if (x1 === undefined || x2 === undefined || x1 > x2) return;
-    out.push({ key: `${i}`, x1, x2, label: r.label, color: r.color });
+    out.push({
+      key: `${i}`,
+      x1,
+      x2,
+      isEvent: from === to,
+      label: r.label,
+      color: r.color,
+    });
   });
   return out;
 }
@@ -106,10 +134,12 @@ export function ShadedRanges({
         r.x1 === r.x2 ? (
           <ReferenceLine
             key={r.key}
-            className="shaded-range-line"
+            className={r.isEvent ? 'shaded-range-line' : 'shaded-range'}
             x={r.x1}
             stroke={r.color ?? DEFAULT_COLOR}
-            strokeDasharray="3 3"
+            {...(r.isEvent
+              ? { strokeDasharray: '3 3' }
+              : { strokeWidth: ONE_ROW_WIDTH, strokeOpacity: FILL_OPACITY })}
             ifOverflow="hidden"
             zIndex={SHADE_Z_INDEX}
             label={

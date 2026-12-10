@@ -80,16 +80,27 @@ describe('resolveShadedRanges', () => {
     ).toEqual([]);
   });
 
-  it('places one date on one row (a line)', () => {
+  it('places one date on one row, as an event', () => {
     const [r] = resolveShadedRanges(ROWS, [{ from: month(2), to: month(2) }]);
-    expect(r.x1).toBe(month(2));
-    expect(r.x2).toBe(month(2));
+    expect(r).toMatchObject({ x1: month(2), x2: month(2), isEvent: true });
+  });
+
+  it('keeps a longer range cut to one row a range, not an event', () => {
+    const [r] = resolveShadedRanges(ROWS, [
+      { from: month(5), to: '2025-06-01' },
+    ]);
+    expect(r).toMatchObject({ x1: month(5), x2: month(5), isEvent: false });
+  });
+
+  it('takes a month prefix as covering its rows', () => {
+    const [r] = resolveShadedRanges(ROWS, [{ from: '2024-02', to: '2024-04' }]);
+    expect(r).toMatchObject({ x1: month(1), x2: month(3) });
   });
 
   it('clips by value on a number axis', () => {
     const rows = ['1', '2', '3', '4'].map(date => ({ date }));
     expect(
-      resolveShadedRanges(rows, [{ from: '0', to: '2.5' }], 'number'),
+      resolveShadedRanges(rows, [{ from: 0, to: 2.5 }], 'number'),
     ).toMatchObject([{ x1: 1, x2: 2.5 }]);
     expect(
       resolveShadedRanges(rows, [{ from: '5', to: '6' }], 'number'),
@@ -350,6 +361,15 @@ describe('BacktestChart end labels', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Forecast/ }));
     expect(screen.queryByText('Call 143')).toBeNull();
     expect(screen.getByText('Held 110')).toBeInTheDocument();
+  });
+
+  it('has no end labels when later months follow the landing', async () => {
+    chart({
+      showEndLabels: true,
+      actuals: [...ACTUALS, { date: month(4), value: 135 }],
+    });
+    await screen.findByText('Last price held flat');
+    expect(screen.queryByText(/^Held /)).toBeNull();
   });
 
   it('has no end labels unless asked', async () => {

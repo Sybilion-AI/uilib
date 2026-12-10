@@ -198,8 +198,9 @@ export interface BaseChartWrapperProps {
    */
   shadedRanges?: ChartShadedRange[];
   /**
-   * SVG drawn inside the chart, over the lines; it can place itself with
-   * recharts' scale hooks (`useXAxisScale`, `useYAxisScale`).
+   * SVG drawn inside the chart; it can place itself with recharts' scale
+   * hooks (`useXAxisScale`, `useYAxisScale`). Plain SVG is drawn under the
+   * lines: wrap it in recharts' `ZIndexLayer` to draw it over them.
    */
   plotElements?: ReactNode;
   hiddenSeries?: Set<string>;

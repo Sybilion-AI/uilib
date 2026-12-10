@@ -150,6 +150,26 @@ export default function BarChartPage() {
           tooltipValueFormatter={formatUsdPerKg}
           height={160}
         />
+        <BarChart
+          data={[
+            { ...COST_STACK[0], item: 'Resin A' },
+            {
+              item: 'Resin B',
+              feedstock: 1.189,
+              electricity: 0.04,
+              heat: 0.01,
+              conversion: 0.419,
+            },
+          ]}
+          categoryKey="item"
+          series={COST_SERIES}
+          mode="stacked"
+          markers={[{ value: 1.725, label: 'Contract' }]}
+          valueFormatter={v => v.toFixed(1)}
+          tooltipValueFormatter={formatUsdPerKg}
+          showLegend={false}
+          height={240}
+        />
       </PageContentSection>
       <PageContentSection>
         <SectionHeader

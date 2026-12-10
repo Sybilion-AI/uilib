@@ -29,8 +29,11 @@ type Group = 'actual' | 'forecast' | 'baseline';
 
 const DEFAULT_WINDOWS = [24, 12];
 
-/** Room right of the plot for the end labels ("Print 12,345.6"). */
-const END_LABELS_MARGIN = { top: 5, right: 104, bottom: 5, left: 5 };
+/** The chart's margin with room on the right for end labels this long. */
+function endLabelsMargin(longest: number) {
+  // About 7.5px a character at 12px, plus the dot and its gap.
+  return { top: 5, right: Math.ceil(longest * 7.5) + 20, bottom: 5, left: 5 };
+}
 
 const NUMBER = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 const defaultFormatEndValue = (v: number) => NUMBER.format(v);
@@ -189,7 +192,10 @@ export function BacktestChart({
   const endLabels = useMemo<BacktestEndLabel[]>(() => {
     if (!showEndLabels) return [];
     const end = backtestEnd(actuals, origins);
-    if (!end) return [];
+    // The labels sit right of the last month: when later months follow the
+    // landing, they would be drawn over those months' lines.
+    const lastRow = chartData[chartData.length - 1];
+    if (!end || !lastRow || end.date !== lastRow.date) return [];
     const format = formatEndValue ?? formatNumber ?? defaultFormatEndValue;
     const labels: (BacktestEndLabel & { group: Group })[] = [
       {
@@ -225,6 +231,7 @@ export function BacktestChart({
     showEndLabels,
     actuals,
     origins,
+    chartData,
     formatEndValue,
     formatNumber,
     heldLabel,
@@ -271,7 +278,11 @@ export function BacktestChart({
         disableAnimation={disableAnimation}
         formatNumber={formatNumber}
         formatDate={formatDate}
-        margin={showEndLabels ? END_LABELS_MARGIN : undefined}
+        margin={
+          endLabels.length > 0
+            ? endLabelsMargin(Math.max(...endLabels.map(l => l.text.length)))
+            : undefined
+        }
         plotElements={
           endLabels.length > 0 ? (
             <BacktestEndLabels labels={endLabels} />

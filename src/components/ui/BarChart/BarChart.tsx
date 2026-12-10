@@ -252,11 +252,10 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   value: marker.label
                     ? `${marker.label} ${formatMarker(marker.value)}`
                     : formatMarker(marker.value),
-                  // Upright bars: over the line's right end; horizontal bars:
-                  // under the bars, beside the line, where the axis is.
-                  position: isHorizontal
-                    ? 'insideBottomRight'
-                    : 'insideTopRight',
+                  // A line has no height: "insideBottom" puts the text just
+                  // above an upright chart's line, at its right end, and
+                  // left of a horizontal chart's line, at the axis.
+                  position: 'insideBottomRight',
                   fill: marker.color ?? 'var(--foreground)',
                   fontSize: 12,
                   fontWeight: 500,
