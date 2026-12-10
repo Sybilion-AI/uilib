@@ -13,8 +13,10 @@ import { useLegendState } from '#uilib/components/ui/Chart/hooks/useLegendState'
 import {
   Bar,
   CartesianGrid,
+  Cell,
   Label,
   BarChart as RechartsBarChart,
+  ReferenceLine,
   XAxis,
   YAxis,
 } from 'recharts';
@@ -23,8 +25,14 @@ import S from './BarChart.styl';
 import { BarChartProps, BarChartSeries } from './BarChart.types';
 
 const STACK_ID = 'stack';
+/** Over the bars (recharts 3 draws bars at 300, lines at 400). */
+const MARKER_Z_INDEX = 500;
+/** Room over upright bars for a marker label at the top of the axis. */
+const MARKER_LABEL_TOP_MARGIN = 20;
 /** Room for an axis title beside the ticks (recharts' default is 30). */
 const CATEGORY_AXIS_HEIGHT_WITH_LABEL = 44;
+
+const isNegative = (v: unknown) => typeof v === 'number' && v < 0;
 
 const seriesColor = (item: BarChartSeries, index: number) =>
   item.color ?? getChartSeriesColor(index);
@@ -62,6 +70,8 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       valueAxisLabel,
       hiddenKeys,
       onToggleKey,
+      markers,
+      zeroLine = false,
       height,
       disableAnimation,
       ...props
@@ -81,6 +91,12 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       : undefined;
 
     const isHorizontal = orientation === 'horizontal';
+    const formatMarker =
+      tooltipValueFormatter ?? valueFormatter ?? ((v: number) => String(v));
+    // A line across the bars sits on the value axis: y for upright bars, x
+    // for horizontal ones.
+    const valueLine = (value: number) =>
+      isHorizontal ? { x: value } : { y: value };
     const stackId = mode === 'stacked' ? STACK_ID : undefined;
     const barRadius: [number, number, number, number] | number =
       mode === 'stacked' ? 0 : isHorizontal ? [0, 3, 3, 0] : [3, 3, 0, 0];
@@ -116,6 +132,16 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
           <RechartsBarChart
             data={data}
             layout={isHorizontal ? 'vertical' : 'horizontal'}
+            // A marker's label sits above its line; the axis may end on it.
+            {...(!isHorizontal &&
+              markers?.length && {
+                margin: {
+                  top: MARKER_LABEL_TOP_MARGIN,
+                  right: 5,
+                  bottom: 5,
+                  left: 5,
+                },
+              })}
             accessibilityLayer
           >
             {showGrid && (
@@ -191,6 +217,15 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                 }
               />
             )}
+            {zeroLine && (
+              <ReferenceLine
+                {...valueLine(0)}
+                className="bar-chart-zero-line"
+                stroke="var(--muted-foreground)"
+                strokeWidth={1}
+                zIndex={MARKER_Z_INDEX}
+              />
+            )}
             {series.map(item => (
               <Bar
                 key={item.key}
@@ -201,6 +236,42 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                 maxBarSize={48}
                 hide={hidden.has(item.key)}
                 isAnimationActive={!disableAnimation}
+              >
+                {item.negativeColor
+                  ? data.map((row, i) => (
+                      <Cell
+                        key={i}
+                        fill={
+                          isNegative(row[item.key])
+                            ? item.negativeColor
+                            : `var(--color-${item.key})`
+                        }
+                      />
+                    ))
+                  : null}
+              </Bar>
+            ))}
+            {markers?.map((marker, i) => (
+              <ReferenceLine
+                key={`marker-${i}`}
+                {...valueLine(marker.value)}
+                className="bar-chart-marker"
+                stroke={marker.color ?? 'var(--foreground)'}
+                strokeWidth={1.5}
+                ifOverflow="extendDomain"
+                zIndex={MARKER_Z_INDEX}
+                label={{
+                  value: marker.label
+                    ? `${marker.label} ${formatMarker(marker.value)}`
+                    : formatMarker(marker.value),
+                  // A line has no height: "insideBottom" puts the text just
+                  // above an upright chart's line, at its right end, and
+                  // left of a horizontal chart's line, at the axis.
+                  position: 'insideBottomRight',
+                  fill: marker.color ?? 'var(--foreground)',
+                  fontSize: 12,
+                  fontWeight: 500,
+                }}
               />
             ))}
           </RechartsBarChart>

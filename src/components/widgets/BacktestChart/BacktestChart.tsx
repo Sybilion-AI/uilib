@@ -10,12 +10,14 @@ import type { ForecastItemData } from '#uilib/components/ui/ChartAreaInteractive
 import { HISTORY_SERIES_KEY } from '#uilib/components/ui/ChartAreaInteractive/chartHistories';
 
 import S from './BacktestChart.styl';
+import { type BacktestEndLabel, BacktestEndLabels } from './BacktestEndLabels';
 import {
   type BacktestOrigin,
   type BacktestPoint,
   type BacktestScore,
   backtestBaselineId,
   backtestBaselineKey,
+  backtestEnd,
   backtestForecastId,
   backtestForecastKey,
   backtestScore,
@@ -26,6 +28,16 @@ import {
 type Group = 'actual' | 'forecast' | 'baseline';
 
 const DEFAULT_WINDOWS = [24, 12];
+
+/** The chart's margin with room on the right for end labels this long. */
+function endLabelsMargin(longest: number) {
+  // At most about 9px a character at 12px (wide capitals), plus the dot and
+  // its gap.
+  return { top: 5, right: Math.ceil(longest * 9) + 20, bottom: 5, left: 5 };
+}
+
+const NUMBER = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
+const defaultFormatEndValue = (v: number) => NUMBER.format(v);
 
 const PERCENT = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
 const defaultFormatPercent = (v: number) => `${PERCENT.format(v)}%`;
@@ -46,6 +58,17 @@ export type BacktestChartProps = {
   actualColor?: string;
   forecastColor?: string;
   baselineColor?: string;
+  /**
+   * Label where the latest forecast lands: the value held flat, the
+   * forecast's call and the actual print, each beside a dot at the right
+   * end of its line (default: off).
+   */
+  showEndLabels?: boolean;
+  heldLabel?: string;
+  callLabel?: string;
+  printLabel?: string;
+  /** Formats the end labels' values (default: `formatNumber`, else 1,234.56). */
+  formatEndValue?: (value: number) => string;
   /** One score line; the default says "removes X% of the error". */
   renderScore?: (score: BacktestScore) => ReactNode;
   formatPercent?: (value: number) => string;
@@ -75,6 +98,11 @@ export function BacktestChart({
   actualColor,
   forecastColor = 'var(--sb-cyan-400)',
   baselineColor = 'var(--sb-gray-400)',
+  showEndLabels = false,
+  heldLabel = 'Held',
+  callLabel = 'Call',
+  printLabel = 'Print',
+  formatEndValue,
   renderScore,
   formatPercent = defaultFormatPercent,
   formatNumber,
@@ -162,6 +190,64 @@ export function BacktestChart({
     ],
   );
 
+  const endLabels = useMemo<(BacktestEndLabel & { group: Group })[]>(() => {
+    if (!showEndLabels) return [];
+    const end = backtestEnd(actuals, origins);
+    // The labels sit right of the last month: when later months follow the
+    // landing, they would be drawn over those months' lines.
+    const lastRow = chartData[chartData.length - 1];
+    if (!end || !lastRow || end.date !== lastRow.date) return [];
+    const format = formatEndValue ?? formatNumber ?? defaultFormatEndValue;
+    const labels: (BacktestEndLabel & { group: Group })[] = [
+      {
+        key: 'held',
+        group: 'baseline',
+        date: end.date,
+        value: end.held,
+        text: `${heldLabel} ${format(end.held)}`,
+        color: baselineColor,
+      },
+      {
+        key: 'call',
+        group: 'forecast',
+        date: end.date,
+        value: end.call,
+        text: `${callLabel} ${format(end.call)}`,
+        color: forecastColor,
+      },
+    ];
+    if (end.print !== null) {
+      labels.push({
+        key: 'print',
+        group: 'actual',
+        date: end.date,
+        value: end.print,
+        text: `${printLabel} ${format(end.print)}`,
+        color: historyColor,
+      });
+    }
+    return labels;
+  }, [
+    showEndLabels,
+    actuals,
+    origins,
+    chartData,
+    formatEndValue,
+    formatNumber,
+    heldLabel,
+    callLabel,
+    printLabel,
+    baselineColor,
+    forecastColor,
+    historyColor,
+  ]);
+  // A hidden group's line has no end to label. The margin keeps room for
+  // every label, so the plot does not change width as groups are toggled.
+  const shownEndLabels = useMemo(
+    () => endLabels.filter(l => !hiddenGroups.has(l.group)),
+    [endLabels, hiddenGroups],
+  );
+
   const scores = useMemo(
     () =>
       [...new Set(windows)]
@@ -197,6 +283,16 @@ export function BacktestChart({
         disableAnimation={disableAnimation}
         formatNumber={formatNumber}
         formatDate={formatDate}
+        margin={
+          endLabels.length > 0
+            ? endLabelsMargin(Math.max(...endLabels.map(l => l.text.length)))
+            : undefined
+        }
+        plotElements={
+          shownEndLabels.length > 0 ? (
+            <BacktestEndLabels labels={shownEndLabels} />
+          ) : undefined
+        }
       />
       {chartData.length > 0 ? (
         <SeriesLegend

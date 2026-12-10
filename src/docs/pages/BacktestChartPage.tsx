@@ -86,6 +86,8 @@ export default function BacktestChartPage() {
             origins={origins}
             isDarkTheme={isDarkMode}
             formatNumber={v => v.toFixed(0)}
+            showEndLabels
+            formatEndValue={v => v.toFixed(1)}
           />
         </div>
       </PageContentSection>
