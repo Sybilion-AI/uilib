@@ -38,6 +38,48 @@ const ACCURACY_SERIES: BarChartSeries[] = [
 
 const formatPercent = (value: number) => `${value}%`;
 
+// An invented should-cost: what a kilo is made of, against the contract.
+const COST_STACK: BarChartDatum[] = [
+  {
+    item: 'Resin A',
+    feedstock: 1.263,
+    electricity: 0.038,
+    heat: 0.012,
+    conversion: 0.153,
+  },
+];
+
+const COST_SERIES: BarChartSeries[] = [
+  { key: 'feedstock', label: 'Feedstock' },
+  { key: 'electricity', label: 'Electricity' },
+  { key: 'heat', label: 'Heat' },
+  { key: 'conversion', label: 'Conversion' },
+];
+
+const formatUsdPerKg = (value: number) => `${value.toFixed(3)} USD/kg`;
+
+// Invented monthly moves, either side of zero.
+const MONTHLY_MOVES: BarChartDatum[] = [
+  { month: 'Mar', change: 27 },
+  { month: 'Apr', change: 9 },
+  { month: 'May', change: 22 },
+  { month: 'Jun', change: -14 },
+  { month: 'Jul', change: -6 },
+  { month: 'Aug', change: 4 },
+];
+
+const MOVE_SERIES: BarChartSeries[] = [
+  {
+    key: 'change',
+    label: 'Monthly change',
+    color: 'var(--sb-cyan-400)',
+    negativeColor: 'var(--sb-red-400)',
+  },
+];
+
+const formatSignedPercent = (value: number) =>
+  `${value > 0 ? '+' : ''}${value}%`;
+
 export default function BarChartPage() {
   return (
     <>
@@ -87,6 +129,52 @@ export default function BarChartPage() {
           series={ACCURACY_SERIES}
           orientation="horizontal"
           valueFormatter={formatPercent}
+          showLegend={false}
+          height={240}
+        />
+      </PageContentSection>
+      <PageContentSection>
+        <SectionHeader
+          title="Price marker"
+          description="A should-cost bar with the contract price marked across it (markers)."
+          withMargin
+        />
+        <BarChart
+          data={COST_STACK}
+          categoryKey="item"
+          series={COST_SERIES}
+          orientation="horizontal"
+          mode="stacked"
+          markers={[{ value: 2.03, label: 'Contract' }]}
+          valueFormatter={v => v.toFixed(1)}
+          tooltipValueFormatter={formatUsdPerKg}
+          height={160}
+        />
+      </PageContentSection>
+      <PageContentSection>
+        <SectionHeader
+          title="Plus and minus"
+          description="Monthly moves either side of a zero line (zeroLine), falls in their own colour (negativeColor)."
+          withMargin
+        />
+        <BarChart
+          data={MONTHLY_MOVES}
+          categoryKey="month"
+          series={MOVE_SERIES}
+          orientation="horizontal"
+          zeroLine
+          valueFormatter={formatSignedPercent}
+          tooltipValueFormatter={formatSignedPercent}
+          showLegend={false}
+          height={240}
+        />
+        <BarChart
+          data={MONTHLY_MOVES}
+          categoryKey="month"
+          series={MOVE_SERIES}
+          zeroLine
+          valueFormatter={formatSignedPercent}
+          tooltipValueFormatter={formatSignedPercent}
           showLegend={false}
           height={240}
         />

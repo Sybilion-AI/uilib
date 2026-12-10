@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import type { ChartShadedRange } from '#uilib/components/ui/Chart';
 import { ChartAreaInteractive } from '#uilib/components/ui/ChartAreaInteractive';
 import ChartAreaInteractiveGuidance from '#uilib/components/ui/ChartAreaInteractive/AGENT.md';
 import type {
@@ -148,6 +149,41 @@ function MultiHistoryDemo({ isDarkTheme }: { isDarkTheme: boolean }) {
       ensureAnalysisSeriesVisible={() => {}}
       hiddenSeries={hidden}
       maxVisibleItems={MULTI_FORECASTS.length}
+    />
+  );
+}
+
+// Invented ranges: a past shock, a one-month event and the holdout months.
+const SHADED_RANGES: ChartShadedRange[] = [
+  { from: '2021-03-01', to: '2021-06-01', label: 'Supply shock' },
+  { from: '2022-09-01', to: '2022-09-01', label: 'Plant outage' },
+  {
+    from: '2023-01-01',
+    to: '2023-08-01',
+    label: 'Holdout',
+    color: 'var(--sb-yellow-500)',
+  },
+];
+
+function ShadedRangesDemo({ isDarkTheme }: { isDarkTheme: boolean }) {
+  const [timeRange, setTimeRange] = useState<string>('All');
+  const [pinMonth, setPinMonth] = useState<string | undefined>(undefined);
+
+  return (
+    <ChartAreaInteractive
+      chartRenderId="shaded-ranges-demo"
+      timeRange={timeRange}
+      onTimeRangeChange={setTimeRange}
+      pinMonth={pinMonth}
+      onPinMonthChange={setPinMonth}
+      chartData={INITIAL_CHART}
+      forecastData={DEMO_FORECAST_ITEMS}
+      shadedRanges={SHADED_RANGES}
+      loading={false}
+      isDarkTheme={isDarkTheme}
+      toggleLegendSeries={() => {}}
+      ensureAnalysisSeriesVisible={() => {}}
+      hiddenSeries={new Set()}
     />
   );
 }
@@ -305,6 +341,15 @@ export default function ChartAreaInteractivePage() {
           a grey track.
         </p>
         <SegmentedHeaderDemo isDarkTheme={isDarkMode} />
+      </PageContentSection>
+      <PageContentSection>
+        <h3 style={{ marginBottom: '1rem' }}>Shaded date ranges</h3>
+        <p>
+          <code>shadedRanges</code> shades labelled stretches of the x axis
+          behind the bands and lines (a holdout, a past shock); a range whose{' '}
+          <code>from</code> and <code>to</code> are one date is a dashed line.
+        </p>
+        <ShadedRangesDemo isDarkTheme={isDarkMode} />
       </PageContentSection>
     </>
   );

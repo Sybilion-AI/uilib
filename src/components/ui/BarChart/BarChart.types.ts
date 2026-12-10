@@ -9,6 +9,20 @@ export interface BarChartSeries {
   label?: ReactNode;
   /** CSS colour; falls back to the built-in series palette. */
   color?: string;
+  /**
+   * Colour of this series' bars below zero (a fall left of the zero line);
+   * without it they keep `color`. The legend shows `color`.
+   */
+  negativeColor?: string;
+}
+
+/** A labelled line across the bars at one value (a contract price). */
+export interface BarChartMarker {
+  value: number;
+  /** Written beside the line, before the value (`Contract`). */
+  label?: string;
+  /** CSS colour (default: the foreground colour). */
+  color?: string;
 }
 
 /** Direction the bars grow in: vertical bars rise up, horizontal bars extend right. */
@@ -51,6 +65,14 @@ export interface BarChartProps extends Omit<
    * legend is plain text.
    */
   onToggleKey?: (key: string) => void;
+  /**
+   * Labelled lines across the bars at a value (a contract price on a cost
+   * bar); the value axis stretches to show them. The value prints with
+   * `tooltipValueFormatter`, else `valueFormatter`.
+   */
+  markers?: BarChartMarker[];
+  /** Draw a line at zero, for bars either side of it (default: off). */
+  zeroLine?: boolean;
   /** Fixed chart height in px; defaults to a 16:9 responsive box. */
   height?: number;
   /** Draw the bars at once, without the grow-in animation. */

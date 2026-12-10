@@ -170,3 +170,50 @@ export function backtestScore(
       baselineError > 0 ? (1 - forecastError / baselineError) * 100 : null,
   };
 }
+
+/** Where the latest forecast lands, with the three values the chart labels. */
+export type BacktestEnd = {
+  /** The landing month's row (`YYYY-MM-01`). */
+  date: string;
+  /** The origin's value held flat to the landing month. */
+  held: number;
+  /** The forecast's value at the landing month. */
+  call: number;
+  /** The actual value at the landing month, when there is one. */
+  print: number | null;
+};
+
+/**
+ * The origin whose forecast lands last (of two landing in one month, the
+ * later in `origins`) and its held, called and printed values there. Null
+ * when no forecast has a landing in a `YYYY-MM…` month with finite values.
+ */
+export function backtestEnd(
+  actuals: BacktestPoint[],
+  origins: BacktestOrigin[],
+): BacktestEnd | null {
+  let best: { month: number; held: number; call: number } | null = null;
+  for (const o of origins) {
+    const landing = o.forecast[o.forecast.length - 1];
+    if (!landing) continue;
+    const month = monthIndex(landing.date);
+    if (!Number.isFinite(month)) continue;
+    if (!Number.isFinite(landing.value) || !Number.isFinite(o.value)) continue;
+    if (best === null || month >= best.month) {
+      best = { month, held: o.value, call: landing.value };
+    }
+  }
+  if (best === null) return null;
+  let print: number | null = null;
+  for (const a of actuals) {
+    if (monthIndex(a.date) === best.month && Number.isFinite(a.value)) {
+      print = a.value;
+    }
+  }
+  return {
+    date: monthStart(best.month),
+    held: best.held,
+    call: best.call,
+    print,
+  };
+}

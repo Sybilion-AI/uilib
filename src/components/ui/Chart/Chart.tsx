@@ -19,6 +19,10 @@ const ChartLegend = RechartsPrimitive.Legend;
 export * from './Chart.types';
 export { ChartTooltipItem } from './components/ChartTooltipItem';
 export { ChartLegendItem } from './components/ChartLegendItem';
+export {
+  type ChartShadedRange,
+  resolveShadedRanges,
+} from './components/ShadedRanges';
 export { CustomChartLegend } from './components/CustomChartLegend/CustomChartLegend';
 export {
   ChartContainer,

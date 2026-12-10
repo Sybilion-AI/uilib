@@ -16,6 +16,7 @@ ChartAreaInteractive is the full chart shell for time series data, combining an 
 - Pass loading while data is being fetched so the chart shows its skeleton state.
 - Pass `formatTooltipValue` for the tooltip's numbers (they print raw without it). Lines leave a gap at a month with no value unless `connectHistoryNulls` / `connectForecastNulls` is set; a range band fills across unless its `connectNulls` is false.
 - `historyOnTop` (passed through to BaseChartWrapper) draws the history lines over the forecasts, `showEndDots={false}` drops the last-point dots; `showAxes={false}` keeps a hidden x-axis so the tooltip still names the date.
+- `shadedRanges` (passed through to BaseChartWrapper) shades labelled date ranges behind the bands and lines, such as a holdout or a past shock: `{ from, to, label, color }`, dates in the rows' format, `to` included. Each range snaps to the rows inside it and is clipped to the rows shown; a range with no row is not drawn, and one whose `from` and `to` fall on one row is a dashed line (an event). Shade only ranges a person or the data states (a run's holdout, a cited event), not guessed ones.
 - For several products, pass `historyData` (one history line each, data key `historical_<id>` in `chartData`) and set each forecast's `continues` to the history it extends. A forecast joins a history only when `continues` names it or there is exactly one history; otherwise it starts on its own first point. Without `historyData`, the single `historical` line works as before.
 
 ## Host provides

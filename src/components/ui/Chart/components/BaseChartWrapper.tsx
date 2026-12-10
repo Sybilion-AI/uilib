@@ -47,6 +47,11 @@ import { CustomChartLegend } from './CustomChartLegend/CustomChartLegend';
 import { LegendSvg } from './LegendSvg/LegendSvg';
 import { QuantileBands } from './QuantileBands';
 import { SeriesLegend, type SeriesLegendItem } from './SeriesLegend';
+import {
+  type ChartShadedRange,
+  ShadedRanges,
+  resolveShadedRanges,
+} from './ShadedRanges';
 
 function clampTooltipTranslate(args: {
   coordinate: { x: number; y: number };
@@ -187,6 +192,16 @@ export interface BaseChartWrapperProps {
   xTicks?: ReadonlyArray<string | number>;
   showActiveDots?: boolean;
   overlayElements?: ReactNode;
+  /**
+   * Labelled x ranges shaded behind the bands and lines (a holdout, a
+   * crisis); a range whose `from` and `to` meet on one row is a dashed line.
+   */
+  shadedRanges?: ChartShadedRange[];
+  /**
+   * SVG drawn inside the chart, over the lines; it can place itself with
+   * recharts' scale hooks (`useXAxisScale`, `useYAxisScale`).
+   */
+  plotElements?: ReactNode;
   hiddenSeries?: Set<string>;
   /** When false (default), hidden series values are excluded from Y-axis domain calculation. */
   includeHiddenInYScale?: boolean;
@@ -319,6 +334,8 @@ const BaseChartWrapperContent = forwardRef<
     xTicks,
     showActiveDots = true,
     overlayElements,
+    shadedRanges,
+    plotElements,
     hiddenSeries,
     includeHiddenInYScale = false,
     excludeLegendIds,
@@ -616,7 +633,8 @@ const BaseChartWrapperContent = forwardRef<
             {
               dataKey: HISTORY_SERIES_KEY,
               label: 'Historical Data',
-              color: historicalLineColor ?? (isDarkTheme ? '#ffffff' : '#000000'),
+              color:
+                historicalLineColor ?? (isDarkTheme ? '#ffffff' : '#000000'),
             },
           ]
         : [];
@@ -668,6 +686,11 @@ const BaseChartWrapperContent = forwardRef<
     const timer = setTimeout(() => setShouldAnimate(false), 1000);
     return () => clearTimeout(timer);
   }, [lineDataForAnimation, disableAnimation, disableLineDrawAnimation]);
+
+  const resolvedShadedRanges = useMemo(
+    () => resolveShadedRanges(chartData, shadedRanges, xAxisType),
+    [chartData, shadedRanges, xAxisType],
+  );
 
   const isLoaded = useMemo(
     () => !loading && chartData.length > 0,
@@ -866,6 +889,8 @@ const BaseChartWrapperContent = forwardRef<
         <ChartComponent data={chartData} margin={margin}>
           {axes}
 
+          <ShadedRanges ranges={resolvedShadedRanges} />
+
           {/* Quantile Bands (widest to narrowest) */}
           {quantileBands?.[0] && (
             <QuantileBands
@@ -897,6 +922,8 @@ const BaseChartWrapperContent = forwardRef<
             showEndDots={showEndDots}
             dotLonePoints={dotLonePoints}
           />
+
+          {plotElements}
 
           {showTooltip && (
             <div>
