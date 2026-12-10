@@ -64,6 +64,13 @@ describe('TextWithDeferTooltip', () => {
       expect(
         document.querySelector('[data-slot="tooltip-content"]'),
       ).not.toBeInTheDocument();
+
+      // A later hover opens it again.
+      makeOverflowing(trigger);
+      fireEvent.mouseEnter(trigger);
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toBeInTheDocument();
     },
   );
 });
