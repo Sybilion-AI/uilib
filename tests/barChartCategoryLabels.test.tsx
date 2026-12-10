@@ -221,6 +221,26 @@ describe('BarChart category labels (upright bars)', () => {
     }
   });
 
+  it('thins one-word labels that do not fit, even on bars over 40px', () => {
+    mockChartWidth = 560;
+    const days = Array.from({ length: 10 }, (_, i) => ({
+      day: `2026-01-${String(i + 10)}`,
+      value: i,
+    }));
+    const { container } = render(
+      <BarChart
+        data={days}
+        categoryKey="day"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const texts = tickTexts(container).map(t => t.textContent ?? '');
+    expect(texts.length).toBeGreaterThan(1);
+    expect(texts.length).toBeLessThan(days.length);
+    texts.forEach(text => expect(text).not.toContain('…'));
+  });
+
   it('keeps short labels on one line', () => {
     const { container } = render(
       <BarChart

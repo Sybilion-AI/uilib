@@ -139,10 +139,10 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     // Label widths are measured in the page's font: measure again once a
     // web font has loaded.
     const fontsVersion = useFontsVersion();
-    const labelSlot = useMemo(
+    const { labelSlot, thinBelow } = useMemo(
       () =>
         isHorizontal
-          ? 0
+          ? { labelSlot: 0, thinBelow: 0 }
           : categoryLabelSlot(
               data.map(row => {
                 const value = row[categoryKey] ?? '';
@@ -256,6 +256,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                       onLines={onTickLines}
                       onRemove={onTickRemove}
                       labelSlot={labelSlot}
+                      thinBelow={thinBelow}
                       fontsVersion={fontsVersion}
                     />
                   }

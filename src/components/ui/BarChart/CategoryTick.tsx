@@ -16,6 +16,8 @@ const TICK_GAP = 8;
  * Bars narrower than this (px) don't each get a label: only every n-th bar
  * is labelled, each label taking n bars' room (`labelSlot`), so a dense
  * chart shows labels that can be read rather than all cut to "J…" or "20…".
+ * Labels of one word each (dates, codes) can't wrap, so they thin out as
+ * soon as a bar is narrower than the longest of them (`thinBelow`).
  */
 export const MIN_LABEL_SLOT = 40;
 /** Widest room a label of a dense chart is given, in px; a longer word is cut. */
@@ -31,6 +33,8 @@ export type CategoryTickProps = Partial<XAxisTickContentProps> & {
    * from `categoryLabelSlot`.
    */
   labelSlot?: number;
+  /** Bars narrower than this (px) label every n-th bar only. */
+  thinBelow?: number;
   /** Changes when web fonts finish loading, so the label is measured again. */
   fontsVersion?: number;
 };
@@ -38,18 +42,27 @@ export type CategoryTickProps = Partial<XAxisTickContentProps> & {
 const measure = (text: string) => measureLabel(text, TICK_FONT_SIZE);
 
 /**
- * Room a label of a dense chart needs so its longest word is not cut: the
- * widest word of all the labels plus the gap, kept between MIN_LABEL_SLOT
- * and MAX_LABEL_SLOT.
+ * `labelSlot`: room a label of a dense chart needs so its longest word is
+ * not cut, the widest word of all the labels plus the gap, kept between
+ * MIN_LABEL_SLOT and MAX_LABEL_SLOT. `thinBelow`: that room when every
+ * label is one word (it can't wrap), else MIN_LABEL_SLOT.
  */
-export function categoryLabelSlot(labels: string[]): number {
+export function categoryLabelSlot(labels: string[]): {
+  labelSlot: number;
+  thinBelow: number;
+} {
   let widest = 0;
+  let oneWordEach = true;
   for (const label of labels) {
-    for (const word of label.split(/\s+/)) {
-      if (word) widest = Math.max(widest, measure(word));
-    }
+    const words = label.split(/\s+/).filter(Boolean);
+    if (words.length > 1) oneWordEach = false;
+    for (const word of words) widest = Math.max(widest, measure(word));
   }
-  return Math.min(Math.max(widest + TICK_GAP, MIN_LABEL_SLOT), MAX_LABEL_SLOT);
+  const labelSlot = Math.min(
+    Math.max(widest + TICK_GAP, MIN_LABEL_SLOT),
+    MAX_LABEL_SLOT,
+  );
+  return { labelSlot, thinBelow: oneWordEach ? labelSlot : MIN_LABEL_SLOT };
 }
 
 /**
@@ -70,6 +83,7 @@ export function CategoryTick({
   onLines,
   onRemove,
   labelSlot = MIN_LABEL_SLOT,
+  thinBelow = MIN_LABEL_SLOT,
   fontsVersion = 0,
 }: CategoryTickProps) {
   const value = payload?.value;
@@ -83,17 +97,20 @@ export function CategoryTick({
   // Label every `step`-th bar when bars are too narrow for a label each,
   // counted back from the last bar, so the latest category keeps its label.
   const step =
-    barSlot > 0 && barSlot < MIN_LABEL_SLOT
+    barSlot > 0 && barSlot < Math.max(thinBelow, MIN_LABEL_SLOT)
       ? Math.ceil(Math.max(labelSlot, MIN_LABEL_SLOT) / barSlot)
       : 1;
   const count = Number(visibleTicksCount) || 1;
   // A dense chart's label is wider than its bar: leave out the bars at each
   // end whose label would run past the plot, so none is clipped or moved
   // onto its neighbour.
-  const edge =
+  // At least the middle bar keeps a label on a chart too small for more.
+  const edge = Math.min(
     step > 1
       ? Math.ceil(Math.max(0, labelSlot / 2 - barSlot / 2) / barSlot)
-      : 0;
+      : 0,
+    Math.floor((count - 1) / 2),
+  );
   const lastShown = count - 1 - edge;
   const shown =
     index >= edge && index <= lastShown && (lastShown - index) % step === 0;

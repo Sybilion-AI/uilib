@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Measures a string's rendered width in px. */
 export type MeasureText = (text: string) => number;
@@ -114,36 +114,51 @@ export function measureLabel(text: string, fontSize: string): number {
   const width = span.getBoundingClientRect().width;
   span.textContent = '';
   // A width taken while a web font is still loading is the fallback font's;
-  // useFontsVersion clears the cache once loading is done.
+  // fontsLoaded clears the cache once loading is done.
   if (document.fonts?.status === 'loading') measuredWhileLoading = true;
   if (cache.size > 10000) cache.clear();
   cache.set(key, width);
   return width;
 }
 
+/** Goes up each time web fonts finish loading and the cache is dropped. */
+let fontsGeneration = 0;
+const fontSubscribers = new Set<() => void>();
+let listening = false;
+
+function fontsLoaded() {
+  measuredWhileLoading = false;
+  fontsGeneration += 1;
+  cache.clear();
+  fontSubscribers.forEach(notify => notify());
+}
+
 /**
  * A number that goes up each time the page's web fonts finish loading,
- * after dropping the widths measured before; use it to measure again.
+ * after dropping the widths measured before; use it to measure again. One
+ * listener serves every chart on the page.
  */
 export function useFontsVersion(): number {
   const [version, setVersion] = useState(0);
+  // The cache generation this chart last measured with.
+  const seen = useRef(fontsGeneration);
+  seen.current = fontsGeneration;
   useEffect(() => {
     const fonts = typeof document === 'undefined' ? undefined : document.fonts;
     if (!fonts?.addEventListener) return;
-    let alive = true;
-    const remeasure = () => {
-      if (!alive) return;
-      measuredWhileLoading = false;
-      cache.clear();
-      setVersion(v => v + 1);
-    };
-    // Fires when a load finishes, including one under way at mount.
-    fonts.addEventListener('loadingdone', remeasure);
-    // A load that finished between the first render and this effect.
-    if (measuredWhileLoading && fonts.status !== 'loading') remeasure();
+    const bump = () => setVersion(v => v + 1);
+    fontSubscribers.add(bump);
+    if (!listening) {
+      listening = true;
+      // Fires when a load finishes, including one under way at mount.
+      fonts.addEventListener('loadingdone', fontsLoaded);
+    }
+    // A load that finished before the listener was attached.
+    if (measuredWhileLoading && fonts.status !== 'loading') fontsLoaded();
+    // Another chart's effect already dropped the widths this one used.
+    else if (seen.current !== fontsGeneration) bump();
     return () => {
-      alive = false;
-      fonts.removeEventListener('loadingdone', remeasure);
+      fontSubscribers.delete(bump);
     };
   }, []);
   return version;
