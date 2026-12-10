@@ -138,13 +138,14 @@
   color var(--muted-foreground)
 
 // Export mode (ENG-2798): under `data-pdf-export` (a screenshot export) and
-// in print, cells wrap, and a word longer than its column breaks, so a wide
-// table fits the page instead of being cut at its right edge.
+// in print, cells wrap between words, so a wide table fits the page instead
+// of being cut at its right edge. `break-word`, not `anywhere`: a number is
+// never split across lines to make a column narrower.
 exportCells()
   .tableHead
   .tableCell
     white-space normal
-    overflow-wrap anywhere
+    overflow-wrap break-word
 
 [data-pdf-export] .table
   exportCells()

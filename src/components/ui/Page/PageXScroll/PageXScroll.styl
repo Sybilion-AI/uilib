@@ -16,9 +16,10 @@
     height 100%
 
 // Export mode (ENG-2798). A screenshot export marks the captured tree with
-// `data-pdf-export`, and print gets the same rules: the row neither scrolls
-// nor clips, has no scrollbar and no edge fade, so content that fits the
-// width (a Table wraps its cells there) shows whole.
+// `data-pdf-export`, and print gets the same rules: a row that holds a Table
+// neither scrolls nor clips, has no scrollbar and no edge fade, so the table
+// (whose cells wrap there) shows whole. Only a Table's row: content that
+// cannot wrap, such as a PageTabs strip, keeps scrolling and stays inside.
 // !important: Scroll's own `.x .inner { overflow-x: auto }` and its mask have
 // the same specificity, and an app that compiles uilib's styles itself puts
 // them in its own order.
@@ -34,9 +35,9 @@ exportMode()
   > :not(.inner)
     display none !important
 
-[data-pdf-export] .root
+[data-pdf-export] .root:has([data-slot='table'])
   exportMode()
 
 @media print
-  .root
+  .root:has([data-slot='table'])
     exportMode()

@@ -37,25 +37,31 @@ describe('export mode', () => {
     ['data-pdf-export', '[data-pdf-export] ', (css: string) => css],
     ['print', '', printBlock],
   ])('under %s', (_name, prefix, scope) => {
-    it('PageXScroll neither scrolls nor fades, and hides its scrollbar', () => {
+    it('a PageXScroll holding a Table neither scrolls nor fades, and hides its scrollbar', () => {
       const css = scope(scrollCss);
-      const inner = rule(css, `${prefix}.root .inner`);
+      const inner = rule(css, `${prefix}.root:has([data-slot='table']) .inner`);
       expect(inner).toMatch(/overflow: visible !important/);
       expect(inner).toMatch(/(^|[^-])mask-image: none !important/);
       expect(inner).toMatch(/-webkit-mask-image: none !important/);
-      expect(rule(css, `${prefix}.root > :not(.inner)`)).toMatch(
+      expect(rule(css, `${prefix}.root:has([data-slot='table']) > :not(.inner)`)).toMatch(
         /display: none !important/,
       );
     });
 
-    it('Table cells wrap and long words break', () => {
+    it('Table cells wrap between words, never inside a number', () => {
       const css = scope(tableCss);
       for (const cell of ['.tableHead', '.tableCell']) {
         const body = rule(css, `${prefix}.table ${cell}`);
         expect(body).toMatch(/white-space: normal/);
-        expect(body).toMatch(/overflow-wrap: anywhere/);
+        expect(body).toMatch(/overflow-wrap: break-word/);
       }
     });
+  });
+
+  it('leaves a row without a Table (a PageTabs strip) scrolling', () => {
+    for (const m of scrollCss.matchAll(/([^{}]+)\{[^{}]*overflow: visible/g)) {
+      expect(m[1]).toContain(":has([data-slot='table'])");
+    }
   });
 
   it('leaves the screen alone: cells stay on one line and the row scrolls', () => {

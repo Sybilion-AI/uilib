@@ -14,3 +14,7 @@ Table is a set of semantic primitives — Table, TableHeader, TableBody, TableRo
 
 - Keep column headers short and use TableHead cells so the markup stays accessible.
 - Use size on Table when you need tighter row density.
+
+## Export and print
+
+- Under an ancestor with `data-pdf-export`, and in print, cells wrap between words so a wide table fits the page. Wrap it in `PageXScroll` for the screen; that row stops scrolling there (see `Page/AGENT.md`, "PageXScroll export mode").
