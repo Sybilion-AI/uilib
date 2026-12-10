@@ -18,5 +18,5 @@ BarChart compares values across categories. Provide rows of data, a category key
 - Name the axes with `categoryAxisLabel` and `valueAxisLabel`.
 - The legend sits under the chart box (it adds its own height to `height`). It is plain text unless `onToggleKey` is passed; then a click hides or shows a series. Pass `hiddenKeys` too when the host must remember which are hidden.
 - `markers` draws a labelled line across the bars at a value, such as the contract price on a should-cost stack bar: `{ value, label, color }`. The label reads "label value", the value printed with `tooltipValueFormatter` (else `valueFormatter`); the value axis stretches to include it.
-- For moves either side of zero (monthly % changes), set `zeroLine` and give the series a `negativeColor` for its bars below zero; the legend shows the series' own `color`.
+- For moves either side of zero (monthly % changes), set `zeroLine` and give the series a `negativeColor` for its bars below zero; the legend and the tooltip's dot show the series' own `color`.
 - `disableAnimation` draws the bars at once (for a page that is exported or printed).

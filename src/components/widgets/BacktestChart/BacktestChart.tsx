@@ -31,8 +31,9 @@ const DEFAULT_WINDOWS = [24, 12];
 
 /** The chart's margin with room on the right for end labels this long. */
 function endLabelsMargin(longest: number) {
-  // About 7.5px a character at 12px, plus the dot and its gap.
-  return { top: 5, right: Math.ceil(longest * 7.5) + 20, bottom: 5, left: 5 };
+  // At most about 9px a character at 12px (wide capitals), plus the dot and
+  // its gap.
+  return { top: 5, right: Math.ceil(longest * 9) + 20, bottom: 5, left: 5 };
 }
 
 const NUMBER = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });

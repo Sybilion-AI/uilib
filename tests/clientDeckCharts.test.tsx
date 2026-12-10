@@ -52,14 +52,14 @@ const month = (i: number) =>
 describe('resolveShadedRanges', () => {
   const ROWS = [0, 1, 2, 3, 4, 5].map(i => ({ date: month(i) }));
 
-  it('snaps a range to the rows inside it', () => {
+  it('covers the rows from `from` to `to`', () => {
     const [r] = resolveShadedRanges(ROWS, [
       { from: '2024-01-15', to: '2024-04-20', label: 'Holdout' },
     ]);
-    // January's period holds the 15th.
     expect(r).toMatchObject({
-      x1: month(0),
+      x1: month(1),
       x2: month(3),
+      isEvent: false,
       label: 'Holdout',
     });
   });
@@ -75,40 +75,28 @@ describe('resolveShadedRanges', () => {
     expect(
       resolveShadedRanges(ROWS, [
         { from: '2025-01-01', to: '2025-06-01' },
-        { from: '2023-01-01', to: '2023-06-01' },
+        { from: '2024-02-10', to: '2024-02-20' },
         { from: month(4), to: month(1) },
       ]),
     ).toEqual([]);
   });
 
-  it('places one date on one row, as an event', () => {
-    const [r] = resolveShadedRanges(ROWS, [{ from: month(2), to: month(2) }]);
-    expect(r).toMatchObject({ x1: month(2), x2: month(2), isEvent: true });
-  });
-
-  it('keeps a longer range inside one row a range, not an event', () => {
-    const [r] = resolveShadedRanges(ROWS, [
-      { from: '2024-03-05', to: '2024-03-20' },
-    ]);
-    expect(r).toMatchObject({ x1: month(2), x2: month(2), isEvent: false });
-  });
-
-  it('puts a day on the row whose period holds it', () => {
+  it('places an event on the row it names, and on no other', () => {
     expect(
       resolveShadedRanges(ROWS, [
+        { from: month(2), to: month(2) },
         { from: '2024-03-24', to: '2024-03-24' },
-        { from: '2024-01-15', to: '2024-04-30' },
-        { from: '2024-06-20', to: '2024-06-20' },
       ]),
-    ).toMatchObject([
-      { x1: month(2), x2: month(2), isEvent: true },
-      { x1: month(0), x2: month(3) },
-      { x1: month(5), x2: month(5), isEvent: true },
+    ).toEqual([
+      expect.objectContaining({ x1: month(2), x2: month(2), isEvent: true }),
     ]);
-    // Past the last row's month: no row.
-    expect(
-      resolveShadedRanges(ROWS, [{ from: '2024-07-02', to: '2024-07-02' }]),
-    ).toEqual([]);
+  });
+
+  it('keeps a longer range on one inner row a band, not an event', () => {
+    const [r] = resolveShadedRanges(ROWS, [
+      { from: '2024-02-10', to: '2024-03-20' },
+    ]);
+    expect(r).toMatchObject({ x1: month(2), x2: month(2), isEvent: false });
   });
 
   it('leaves out a long range the rows cut down to one edge row', () => {
@@ -116,14 +104,15 @@ describe('resolveShadedRanges', () => {
       resolveShadedRanges(ROWS, [
         { from: '2023-01-01', to: month(0) },
         { from: month(5), to: '2025-06-01' },
-        { from: month(5), to: '2025-06' },
       ]),
     ).toEqual([]);
-  });
-
-  it('takes a month prefix as covering its rows', () => {
-    const [r] = resolveShadedRanges(ROWS, [{ from: '2024-02', to: '2024-04' }]);
-    expect(r).toMatchObject({ x1: month(1), x2: month(3) });
+    expect(
+      resolveShadedRanges(
+        ['1', '2', '3'].map(date => ({ date })),
+        [{ from: -5, to: 1 }],
+        'number',
+      ),
+    ).toEqual([]);
   });
 
   it('clips by value on a number axis', () => {

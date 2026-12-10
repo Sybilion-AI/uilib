@@ -7,13 +7,13 @@ import { ReferenceArea, ReferenceLine } from 'recharts';
  */
 export type ChartShadedRange = {
   /**
-   * First date, in the rows' own format (`2024-03-01`), or a shorter prefix
-   * of it (`2024-03`); on a number axis, a number.
+   * First date, in the rows' own format (`2024-03-01`); on a number axis, a
+   * number.
    */
   from: string | number;
   /**
-   * Last date, included; a prefix (`2024-03`) covers every row it starts.
-   * The same as `from` marks one date with a dashed line.
+   * Last date, included, in the same format. The same as `from` marks one
+   * row's date with a dashed line (an event).
    */
   to: string | number;
   /** Written at the range's top left. */
@@ -51,14 +51,15 @@ const LABEL_STYLE = { fill: 'var(--muted-foreground)', fontSize: 12 };
 const asNumber = (v: unknown) => (typeof v === 'number' ? v : Number(v));
 
 /**
- * Each range on the rows it covers. On a category axis each row starts a
- * period that runs to the next row (the last as long as the one before), and
- * a range runs from the row whose period holds `from` to the last row on or
- * before `to` (dates compare as text: give them in the rows' format, or a
- * prefix of it). On a number axis it is clipped to the rows' span.
- * A range that covers no row is left out. A range whose `from` and `to` are
- * one date is an event, marked by a dashed line; a longer range inside one
- * row is a narrow band, left out when the rows cut it down to their edge.
+ * Each range on the rows it covers. On a category axis dates compare as text,
+ * so give them in the rows' own format: a range runs from the first row on or
+ * after `from` to the last row on or before `to`, and the shading ends at the
+ * `to` row's point. An event (`from` = `to`) must name a row's date; on a
+ * monthly chart, give the month's row date (`2022-02-01`), not the day. On a
+ * number axis a range is clipped to the rows' span. A range that covers no
+ * row, or an event on no row, is left out; so is a longer range the rows cut
+ * down to one row at their edge. A longer range inside one row is a narrow
+ * band.
  */
 export function resolveShadedRanges(
   rows: readonly ChartDataPoint[],
@@ -83,6 +84,7 @@ export function resolveShadedRanges(
       const x1 = Math.max(from, min);
       const x2 = Math.min(to, max);
       if (x1 > x2) return;
+      if (from !== to && x1 === x2 && (from < min || to > max)) return;
       out.push({
         key: `${i}`,
         x1,
@@ -97,51 +99,26 @@ export function resolveShadedRanges(
   const dates = rows.map(r => r.date);
   const first = dates[0];
   const last = dates[dates.length - 1];
-  // Each row starts a period that runs to the next row. The last one runs
-  // as long as the one before it (a one-row chart's covers its date only).
-  const lastEnd =
-    dates.length > 1
-      ? 2 * Date.parse(last) - Date.parse(dates[dates.length - 2])
-      : Number.NaN;
-  const inLastPeriod = (date: string) =>
-    date === last ||
-    (date > last && Number.isFinite(lastEnd) && Date.parse(date) < lastEnd);
-  /** The row whose period holds `date`, if any. */
-  const rowOf = (date: string) => {
-    for (let j = dates.length - 1; j >= 0; j--) {
-      if (dates[j].slice(0, date.length) <= date) {
-        return j < dates.length - 1 || inLastPeriod(date)
-          ? dates[j]
-          : undefined;
-      }
-    }
-    return undefined;
-  };
   ranges.forEach((r, i) => {
     const from = String(r.from);
     const to = String(r.to);
-    // `from` before the first row starts the range there. Dates compare cut
-    // to the length given, so a prefix ('2024-03') takes in every row it
-    // starts.
-    const startsBefore = first.slice(0, from.length) > from;
-    const x1 = startsBefore ? first : rowOf(from);
-    let x2: string | undefined;
-    for (let j = dates.length - 1; j >= 0; j--) {
-      if (dates[j].slice(0, to.length) <= to) {
+    const isEvent = from === to;
+    // An event names its row; a range covers the rows from `from` to `to`.
+    const x1 = isEvent
+      ? dates.find(d => d === from)
+      : dates.find(d => d >= from);
+    let x2: string | undefined = isEvent ? x1 : undefined;
+    for (let j = dates.length - 1; !isEvent && j >= 0; j--) {
+      if (dates[j] <= to) {
         x2 = dates[j];
         break;
       }
     }
     if (x1 === undefined || x2 === undefined || x1 > x2) return;
-    const isEvent = from === to;
-    const runsPast =
-      x2 === last &&
-      (to.length < last.length
-        ? last.slice(0, to.length) < to
-        : to > last && !inLastPeriod(to));
+    const clipped = from < first || to > last;
     // A longer range the rows cut down to their first or last row would
     // show as a sliver at the edge: leave it out.
-    if (!isEvent && x1 === x2 && (startsBefore || runsPast)) return;
+    if (!isEvent && x1 === x2 && clipped) return;
     out.push({
       key: `${i}`,
       x1,
