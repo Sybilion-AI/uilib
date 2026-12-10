@@ -13,3 +13,4 @@ TextWithDeferTooltip truncates its text with an ellipsis and shows the full valu
 ## Do
 
 - Use overTrigger to position the tooltip directly over the truncated text, which reads like the text expanding in place.
+- Put it inside a link or button row freely: the tooltip lets pointer events through, and a click on it (or on the text under it) reaches the row.

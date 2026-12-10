@@ -17,7 +17,13 @@ function TextWithDeferTooltip({
   overTrigger = false,
   ...props
 }: TextWithDeferTooltipProps) {
+  // Once the text has overflowed, the tooltip wrapper stays mounted and only
+  // `open` changes. Swapping the wrapper in and out would rebuild the text
+  // element on press (Radix closes the tooltip on pointerdown), so the click
+  // would never reach it or a link around it.
   const [withTooltip, setWithTooltip] = useState(false);
+  const [open, setOpen] = useState(false);
+  const isOverflowingRef = useRef(false);
   const [tooltipStyles, setTooltipStyles] = useState<CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
   const cachedFontSizeRef = useRef<string | null>(null);
@@ -30,34 +36,41 @@ function TextWithDeferTooltip({
     const isOverflowingVertically =
       ref.current.scrollHeight - ref.current.clientHeight > 3;
 
-    if (isOverflowingHorizontally || isOverflowingVertically) {
-      const styles: CSSProperties = {
-        fontSize: cachedFontSizeRef.current || undefined,
-      };
+    isOverflowingRef.current =
+      isOverflowingHorizontally || isOverflowingVertically;
 
-      if (ref.current) {
-        const {
-          width: rectWidth,
-          left,
-          top,
-        } = ref.current.getBoundingClientRect();
+    if (!isOverflowingRef.current) {
+      setOpen(false);
+      return;
+    }
 
-        styles.width = `${width ?? rectWidth}px`;
+    const styles: CSSProperties = {
+      fontSize: cachedFontSizeRef.current || undefined,
+    };
 
-        if (!cachedFontSizeRef.current) {
-          const { fontSize } = window.getComputedStyle(ref.current);
-          cachedFontSizeRef.current = fontSize;
-          styles.fontSize = fontSize;
-        }
+    if (ref.current) {
+      const {
+        width: rectWidth,
+        left,
+        top,
+      } = ref.current.getBoundingClientRect();
 
-        if (overTrigger) {
-          styles.transform = `translate(${left}px, ${top}px) !important`;
-        }
+      styles.width = `${width ?? rectWidth}px`;
+
+      if (!cachedFontSizeRef.current) {
+        const { fontSize } = window.getComputedStyle(ref.current);
+        cachedFontSizeRef.current = fontSize;
+        styles.fontSize = fontSize;
       }
 
-      setTooltipStyles(styles);
-      setWithTooltip(true);
+      if (overTrigger) {
+        styles.transform = `translate(${left}px, ${top}px) !important`;
+      }
     }
+
+    setTooltipStyles(styles);
+    setWithTooltip(true);
+    setOpen(true);
   };
 
   const textElement = (
@@ -75,7 +88,10 @@ function TextWithDeferTooltip({
     const tooltipSide = overTrigger ? 'bottom' : side;
 
     return (
-      <Tooltip open={withTooltip} onOpenChange={setWithTooltip}>
+      <Tooltip
+        open={open}
+        onOpenChange={next => setOpen(next && isOverflowingRef.current)}
+      >
         <TooltipTrigger asChild>{textElement}</TooltipTrigger>
         <TooltipContent
           side={tooltipSide}
