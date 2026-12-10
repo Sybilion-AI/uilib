@@ -89,11 +89,9 @@ export function CategoryTick({
   const wordsFit = barSlot <= 0 || widestWord + TICK_GAP <= barSlot;
   // Label every `step`-th bar when bars are too narrow for a tilted label
   // each, counted back from the last bar, so the latest one keeps its label.
-  const step =
-    barSlot > 0 && barSlot < MIN_TILT_SLOT
-      ? Math.ceil(MIN_TILT_SLOT / barSlot)
-      : 1;
   const tilted = !wordsFit;
+  const step =
+    tilted && barSlot < MIN_TILT_SLOT ? Math.ceil(MIN_TILT_SLOT / barSlot) : 1;
   const count = Number(visibleTicksCount) || 1;
   const shown = (count - 1 - index) % step === 0;
   // A tilted label ends under its bar and runs down to the left: it gets no

@@ -132,8 +132,8 @@ const fontSubscribers = new Set<() => void>();
 let listening = false;
 
 function fontsLoaded() {
-  // Nothing was measured in a fallback font: the widths still hold.
-  if (!measuredWhileLoading) return;
+  // Any font that finished loading may be the labels' (one requested only
+  // after the first measure reads as 'loaded' then): measure again.
   measuredWhileLoading = false;
   fontsGeneration += 1;
   cache.clear();
