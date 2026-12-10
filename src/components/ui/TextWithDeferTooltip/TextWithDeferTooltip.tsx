@@ -17,66 +17,73 @@ function TextWithDeferTooltip({
   overTrigger = false,
   ...props
 }: TextWithDeferTooltipProps) {
+  // Text that fits stays a plain div. Once it has overflowed, the tooltip
+  // wrapper stays mounted and only `open` changes: dropping the wrapper on
+  // close would rebuild the text element (Radix closes the tooltip on
+  // pointerdown), so a click on it would never reach it or a link around it.
   const [withTooltip, setWithTooltip] = useState(false);
+  const [open, setOpen] = useState(false);
   const [tooltipStyles, setTooltipStyles] = useState<CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
   const cachedFontSizeRef = useRef<string | null>(null);
 
-  const handleMouseEnter = () => {
-    if (!ref.current) return;
+  /** Measures the text; when it overflows, sizes the tooltip and returns true. */
+  const prepareTooltip = () => {
+    if (!ref.current) return false;
 
     const isOverflowingHorizontally =
       ref.current.scrollWidth - ref.current.clientWidth > 3;
     const isOverflowingVertically =
       ref.current.scrollHeight - ref.current.clientHeight > 3;
 
-    if (isOverflowingHorizontally || isOverflowingVertically) {
-      const styles: CSSProperties = {
-        fontSize: cachedFontSizeRef.current || undefined,
-      };
+    if (!isOverflowingHorizontally && !isOverflowingVertically) return false;
 
-      if (ref.current) {
-        const {
-          width: rectWidth,
-          left,
-          top,
-        } = ref.current.getBoundingClientRect();
+    const styles: CSSProperties = {
+      fontSize: cachedFontSizeRef.current || undefined,
+    };
+    const { width: rectWidth, left, top } = ref.current.getBoundingClientRect();
 
-        styles.width = `${width ?? rectWidth}px`;
+    styles.width = `${width ?? rectWidth}px`;
 
-        if (!cachedFontSizeRef.current) {
-          const { fontSize } = window.getComputedStyle(ref.current);
-          cachedFontSizeRef.current = fontSize;
-          styles.fontSize = fontSize;
-        }
-
-        if (overTrigger) {
-          styles.transform = `translate(${left}px, ${top}px) !important`;
-        }
-      }
-
-      setTooltipStyles(styles);
-      setWithTooltip(true);
+    if (!cachedFontSizeRef.current) {
+      const { fontSize } = window.getComputedStyle(ref.current);
+      cachedFontSizeRef.current = fontSize;
+      styles.fontSize = fontSize;
     }
+
+    if (overTrigger) {
+      styles.transform = `translate(${left}px, ${top}px) !important`;
+    }
+
+    setTooltipStyles(styles);
+    setWithTooltip(true);
+    return true;
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next && prepareTooltip());
   };
 
   const textElement = (
     <div
       ref={ref}
       className={className}
-      onMouseEnter={handleMouseEnter}
+      onMouseEnter={() => handleOpenChange(true)}
       {...props}
     >
       {children}
     </div>
   );
 
-  if (withTooltip) {
-    const tooltipSide = overTrigger ? 'bottom' : side;
+  if (!withTooltip) return textElement;
 
-    return (
-      <Tooltip open={withTooltip} onOpenChange={setWithTooltip}>
-        <TooltipTrigger asChild>{textElement}</TooltipTrigger>
+  const tooltipSide = overTrigger ? 'bottom' : side;
+
+  return (
+    <Tooltip open={open} onOpenChange={handleOpenChange}>
+      <TooltipTrigger asChild>{textElement}</TooltipTrigger>
+      {/* Only while open: the over-the-text placement runs a frame loop. */}
+      {open && (
         <TooltipContent
           side={tooltipSide}
           style={{
@@ -87,11 +94,9 @@ function TextWithDeferTooltip({
         >
           {children}
         </TooltipContent>
-      </Tooltip>
-    );
-  }
-
-  return textElement;
+      )}
+    </Tooltip>
+  );
 }
 
 export { TextWithDeferTooltip };
