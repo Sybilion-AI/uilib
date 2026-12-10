@@ -59,7 +59,8 @@ describe('export mode', () => {
   });
 
   it('draws row dividers without base.css: collapsed borders', () => {
-    const table = rule(tableCss, '.table');
+    // In :where(), so an app's own class on the table still wins.
+    const table = rule(tableCss, ':where(.table:not(.withBackground))');
     expect(table).toMatch(/border-collapse: collapse/);
     expect(table).toMatch(/border-spacing: 0/);
   });
