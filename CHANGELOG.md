@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.9.2](https://github.com/Sybilion-AI/uilib/compare/v1.9.1...v1.9.2) (2026-12-10)
+
+
+### Features
+
+* **charts:** client-deck chart pieces (ENG-2793) ([#36](https://github.com/Sybilion-AI/uilib/issues/36)) ([2cb597e](https://github.com/Sybilion-AI/uilib/commit/2cb597e518d42fecd53febb1c65bfd7f9aaf2de6))
+
 ### [1.9.1](https://github.com/Sybilion-AI/uilib/compare/v1.9.0...v1.9.1) (2026-12-09)
 
 
