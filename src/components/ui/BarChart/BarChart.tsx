@@ -27,6 +27,8 @@ import { BarChartProps, BarChartSeries } from './BarChart.types';
 const STACK_ID = 'stack';
 /** Over the bars (recharts 3 draws bars at 300, lines at 400). */
 const MARKER_Z_INDEX = 500;
+/** Room over upright bars for a marker label at the top of the axis. */
+const MARKER_LABEL_TOP_MARGIN = 20;
 /** Room for an axis title beside the ticks (recharts' default is 30). */
 const CATEGORY_AXIS_HEIGHT_WITH_LABEL = 44;
 
@@ -130,6 +132,16 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
           <RechartsBarChart
             data={data}
             layout={isHorizontal ? 'vertical' : 'horizontal'}
+            // A marker's label sits above its line; the axis may end on it.
+            {...(!isHorizontal &&
+              markers?.length && {
+                margin: {
+                  top: MARKER_LABEL_TOP_MARGIN,
+                  right: 5,
+                  bottom: 5,
+                  left: 5,
+                },
+              })}
             accessibilityLayer
           >
             {showGrid && (

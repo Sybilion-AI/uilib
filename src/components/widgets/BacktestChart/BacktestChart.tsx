@@ -189,7 +189,7 @@ export function BacktestChart({
     ],
   );
 
-  const endLabels = useMemo<BacktestEndLabel[]>(() => {
+  const endLabels = useMemo<(BacktestEndLabel & { group: Group })[]>(() => {
     if (!showEndLabels) return [];
     const end = backtestEnd(actuals, origins);
     // The labels sit right of the last month: when later months follow the
@@ -225,8 +225,7 @@ export function BacktestChart({
         color: historyColor,
       });
     }
-    // A hidden group's line has no end to label.
-    return labels.filter(l => !hiddenGroups.has(l.group));
+    return labels;
   }, [
     showEndLabels,
     actuals,
@@ -240,8 +239,13 @@ export function BacktestChart({
     baselineColor,
     forecastColor,
     historyColor,
-    hiddenGroups,
   ]);
+  // A hidden group's line has no end to label. The margin keeps room for
+  // every label, so the plot does not change width as groups are toggled.
+  const shownEndLabels = useMemo(
+    () => endLabels.filter(l => !hiddenGroups.has(l.group)),
+    [endLabels, hiddenGroups],
+  );
 
   const scores = useMemo(
     () =>
@@ -284,8 +288,8 @@ export function BacktestChart({
             : undefined
         }
         plotElements={
-          endLabels.length > 0 ? (
-            <BacktestEndLabels labels={endLabels} />
+          shownEndLabels.length > 0 ? (
+            <BacktestEndLabels labels={shownEndLabels} />
           ) : undefined
         }
       />

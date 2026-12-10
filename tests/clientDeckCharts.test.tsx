@@ -56,8 +56,9 @@ describe('resolveShadedRanges', () => {
     const [r] = resolveShadedRanges(ROWS, [
       { from: '2024-01-15', to: '2024-04-20', label: 'Holdout' },
     ]);
+    // January's period holds the 15th.
     expect(r).toMatchObject({
-      x1: month(1),
+      x1: month(0),
       x2: month(3),
       label: 'Holdout',
     });
@@ -74,7 +75,7 @@ describe('resolveShadedRanges', () => {
     expect(
       resolveShadedRanges(ROWS, [
         { from: '2025-01-01', to: '2025-06-01' },
-        { from: '2024-02-10', to: '2024-02-20' },
+        { from: '2023-01-01', to: '2023-06-01' },
         { from: month(4), to: month(1) },
       ]),
     ).toEqual([]);
@@ -85,11 +86,39 @@ describe('resolveShadedRanges', () => {
     expect(r).toMatchObject({ x1: month(2), x2: month(2), isEvent: true });
   });
 
-  it('keeps a longer range cut to one row a range, not an event', () => {
+  it('keeps a longer range inside one row a range, not an event', () => {
     const [r] = resolveShadedRanges(ROWS, [
-      { from: month(5), to: '2025-06-01' },
+      { from: '2024-03-05', to: '2024-03-20' },
     ]);
-    expect(r).toMatchObject({ x1: month(5), x2: month(5), isEvent: false });
+    expect(r).toMatchObject({ x1: month(2), x2: month(2), isEvent: false });
+  });
+
+  it('puts a day on the row whose period holds it', () => {
+    expect(
+      resolveShadedRanges(ROWS, [
+        { from: '2024-03-24', to: '2024-03-24' },
+        { from: '2024-01-15', to: '2024-04-30' },
+        { from: '2024-06-20', to: '2024-06-20' },
+      ]),
+    ).toMatchObject([
+      { x1: month(2), x2: month(2), isEvent: true },
+      { x1: month(0), x2: month(3) },
+      { x1: month(5), x2: month(5), isEvent: true },
+    ]);
+    // Past the last row's month: no row.
+    expect(
+      resolveShadedRanges(ROWS, [{ from: '2024-07-02', to: '2024-07-02' }]),
+    ).toEqual([]);
+  });
+
+  it('leaves out a long range the rows cut down to one edge row', () => {
+    expect(
+      resolveShadedRanges(ROWS, [
+        { from: '2023-01-01', to: month(0) },
+        { from: month(5), to: '2025-06-01' },
+        { from: month(5), to: '2025-06' },
+      ]),
+    ).toEqual([]);
   });
 
   it('takes a month prefix as covering its rows', () => {
@@ -320,6 +349,10 @@ describe('spreadLabels', () => {
 
   it('keeps the input order', () => {
     expect(spreadLabels([102, 100], 14, 0, 300)).toEqual([114, 100]);
+  });
+
+  it('moves only the label that is past the top', () => {
+    expect(spreadLabels([0, 100], 14, 7, 300)).toEqual([7, 100]);
   });
 
   it('stays inside the plot', () => {

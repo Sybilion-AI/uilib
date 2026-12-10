@@ -21,6 +21,8 @@ export { ChartTooltipItem } from './components/ChartTooltipItem';
 export { ChartLegendItem } from './components/ChartLegendItem';
 export {
   type ChartShadedRange,
+  type ResolvedShadedRange,
+  ShadedRanges,
   resolveShadedRanges,
 } from './components/ShadedRanges';
 export { CustomChartLegend } from './components/CustomChartLegend/CustomChartLegend';

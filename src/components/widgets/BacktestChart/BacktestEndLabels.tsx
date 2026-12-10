@@ -37,6 +37,7 @@ export function spreadLabels(
 ): number[] {
   const order = ys.map((y, i) => [y, i] as const).sort((a, b) => a[0] - b[0]);
   const placed = order.map(([y]) => y);
+  if (placed.length) placed[0] = Math.max(placed[0], top);
   for (let i = 1; i < placed.length; i++) {
     placed[i] = Math.max(placed[i], placed[i - 1] + gap);
   }
@@ -48,6 +49,7 @@ export function spreadLabels(
       placed[i] = Math.min(placed[i], limit);
     }
   }
+  // Too many to fit: keep the top one inside, the rest below it.
   if (placed.length && placed[0] < top) {
     const shift = top - placed[0];
     for (let i = 0; i < placed.length; i++) placed[i] += shift;

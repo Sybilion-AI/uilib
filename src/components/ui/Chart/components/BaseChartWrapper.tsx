@@ -194,7 +194,8 @@ export interface BaseChartWrapperProps {
   overlayElements?: ReactNode;
   /**
    * Labelled x ranges shaded behind the bands and lines (a holdout, a
-   * crisis); a range whose `from` and `to` meet on one row is a dashed line.
+   * crisis). A range whose `from` and `to` are the same date is an event,
+   * drawn as a dashed line; a longer range inside one row is a narrow band.
    */
   shadedRanges?: ChartShadedRange[];
   /**
