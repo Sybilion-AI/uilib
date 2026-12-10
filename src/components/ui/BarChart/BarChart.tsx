@@ -104,26 +104,38 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     // nothing unless the tallest changes.
     const tickLines = useRef(new Map<number, number>());
     const [categoryLines, setCategoryLines] = useState(1);
-    const updateCategoryLines = useCallback(() => {
-      let tallest = 1;
+    const tallest = useRef(1);
+    const recountCategoryLines = useCallback(() => {
+      let max = 1;
       tickLines.current.forEach(lines => {
-        if (lines > tallest) tallest = lines;
+        if (lines > max) max = lines;
       });
-      setCategoryLines(tallest);
+      tallest.current = max;
+      setCategoryLines(max);
     }, []);
+    // Only a tick that becomes the tallest, or stops being it, costs a
+    // recount; a chart with thousands of bars stays linear.
     const onTickLines = useCallback(
       (index: number, lines: number) => {
-        if (tickLines.current.get(index) === lines) return;
+        const before = tickLines.current.get(index);
+        if (before === lines) return;
         tickLines.current.set(index, lines);
-        updateCategoryLines();
+        if (lines > tallest.current) {
+          tallest.current = lines;
+          setCategoryLines(lines);
+        } else if (before === tallest.current) {
+          recountCategoryLines();
+        }
       },
-      [updateCategoryLines],
+      [recountCategoryLines],
     );
     const onTickRemove = useCallback(
       (index: number) => {
-        if (tickLines.current.delete(index)) updateCategoryLines();
+        const before = tickLines.current.get(index);
+        if (!tickLines.current.delete(index)) return;
+        if (before === tallest.current) recountCategoryLines();
       },
-      [updateCategoryLines],
+      [recountCategoryLines],
     );
     // Label widths are measured in the page's font: measure again once a
     // web font has loaded.

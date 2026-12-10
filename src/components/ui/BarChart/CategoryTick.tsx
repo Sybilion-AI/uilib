@@ -15,9 +15,9 @@ const TICK_GAP = 8;
 /**
  * Bars narrower than this (px) don't each get a label: only every n-th bar
  * is labelled, each label taking n bars' room (`labelSlot`), so a dense
- * chart shows labels that can be read rather than all cut to "J…".
+ * chart shows labels that can be read rather than all cut to "J…" or "20…".
  */
-export const MIN_LABEL_SLOT = 32;
+export const MIN_LABEL_SLOT = 40;
 /** Widest room a label of a dense chart is given, in px. */
 const MAX_LABEL_SLOT = 96;
 
@@ -90,12 +90,28 @@ export function CategoryTick({
   const shown = (count - 1 - index) % step === 0;
   // 0 when the axis has no width yet (or on the server): one line, uncut.
   const maxWidth = barSlot > 0 ? barSlot * step - TICK_GAP : 0;
-  const { lines, truncated } = useMemo(
-    () => wrapLabel(text, maxWidth, CATEGORY_TICK_MAX_LINES, measure),
+  // A hidden tick measures nothing.
+  const { lines, truncated, lineWidth } = useMemo(() => {
+    if (!shown) return { lines: [], truncated: false, lineWidth: 0 };
+    const wrapped = wrapLabel(text, maxWidth, CATEGORY_TICK_MAX_LINES, measure);
+    return {
+      ...wrapped,
+      lineWidth: Math.max(0, ...wrapped.lines.map(measure)),
+    };
     // fontsVersion: measure again with the loaded font.
-    [text, maxWidth, fontsVersion],
-  );
+  }, [shown, text, maxWidth, fontsVersion]);
   const lineCount = shown ? lines.length : 1;
+  // A label wider than its bar (a dense chart's) stays inside the plot: the
+  // first and last ones are moved in from the edges rather than clipped.
+  let labelX = Number(x);
+  if (barSlot > 0 && lineWidth > barSlot) {
+    const plotLeft = labelX - barSlot * (index + 0.5);
+    const half = lineWidth / 2;
+    labelX = Math.min(
+      Math.max(labelX, plotLeft + half),
+      plotLeft + Number(width) - half,
+    );
+  }
 
   useLayoutEffect(() => {
     onLines?.(index, lineCount);
@@ -110,7 +126,7 @@ export function CategoryTick({
     <g>
       {truncated && <title>{text}</title>}
       <text
-        x={x}
+        x={labelX}
         y={y}
         className="recharts-text recharts-cartesian-axis-tick-value"
         textAnchor="middle"
@@ -120,7 +136,7 @@ export function CategoryTick({
         {lines.map((line, i) => (
           <tspan
             key={i}
-            x={x}
+            x={labelX}
             // The first line hangs below the axis, as recharts' own tick does.
             dy={i === 0 ? '0.71em' : CATEGORY_TICK_LINE_HEIGHT}
           >

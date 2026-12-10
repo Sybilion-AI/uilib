@@ -168,6 +168,56 @@ describe('BarChart category labels (upright bars)', () => {
     });
   });
 
+  it('labels every other month in full rather than cutting each one', () => {
+    mockChartWidth = 450;
+    const months = Array.from({ length: 12 }, (_, i) => ({
+      month: `2026-${String(i + 1).padStart(2, '0')}`,
+      value: i,
+    }));
+    const { container } = render(
+      <BarChart
+        data={months}
+        categoryKey="month"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const ticks = tickTexts(container);
+    expect(ticks.map(t => t.textContent)).toEqual([
+      '2026-02',
+      '2026-04',
+      '2026-06',
+      '2026-08',
+      '2026-10',
+      '2026-12',
+    ]);
+  });
+
+  it('keeps the last label of a dense chart inside the plot', () => {
+    mockChartWidth = 600;
+    const days = Array.from({ length: 40 }, (_, i) => ({
+      day: `2026-01-${String(i + 1).padStart(2, '0')}`,
+      value: i,
+    }));
+    const { container } = render(
+      <BarChart
+        data={days}
+        categoryKey="day"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const line = axisLine(container);
+    const plotRight =
+      Number(line.getAttribute('x')) + Number(line.getAttribute('width'));
+    const ticks = tickTexts(container);
+    const last = ticks[ticks.length - 1];
+    const half = ((last.textContent ?? '').length * CHAR_WIDTH) / 2;
+    expect(Number(last.getAttribute('x')) + half).toBeLessThanOrEqual(
+      plotRight + 0.01,
+    );
+  });
+
   it('keeps short labels on one line', () => {
     const { container } = render(
       <BarChart

@@ -113,7 +113,7 @@ export function measureLabel(text: string, fontSize: string): number {
   span.textContent = '';
   // A width taken while a web font is still loading is the fallback font's.
   if (document.fonts?.status !== 'loading') {
-    if (cache.size > 2000) cache.clear();
+    if (cache.size > 10000) cache.clear();
     cache.set(key, width);
   }
   return width;
@@ -134,9 +134,8 @@ export function useFontsVersion(): number {
       cache.clear();
       setVersion(v => v + 1);
     };
+    // Fires when a load finishes, including one under way at mount.
     fonts.addEventListener('loadingdone', remeasure);
-    // Fonts that were loading when the chart mounted.
-    if (fonts.status === 'loading') void fonts.ready.then(remeasure);
     return () => {
       alive = false;
       fonts.removeEventListener('loadingdone', remeasure);
