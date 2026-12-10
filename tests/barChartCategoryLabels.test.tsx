@@ -122,7 +122,7 @@ describe('BarChart category labels (upright bars)', () => {
     expect(axisLine(container).getAttribute('height')).toBe('46');
   });
 
-  it('cuts a word too wide for its bar and keeps the whole label as a title', () => {
+  it('tilts every label when a word would not fit its bar', () => {
     mockChartWidth = 400;
     const { container } = render(
       <BarChart
@@ -132,18 +132,45 @@ describe('BarChart category labels (upright bars)', () => {
         disableAnimation
       />,
     );
-    const first = tickTexts(container)[0];
-    const firstLine = first.querySelector('tspan')?.textContent ?? '';
-    expect(firstLine.endsWith('…')).toBe(true);
-    expect(first.parentElement?.querySelector('title')?.textContent).toBe(
-      LONG_LABELS[0],
+    const ticks = tickTexts(container);
+    expect(ticks).toHaveLength(LONG_LABELS.length);
+    expect(ticks[1].textContent).toBe('Energy surcharge');
+    ticks.forEach((t, i) => {
+      expect(t.getAttribute('transform')).toMatch(/^rotate\(-45,/);
+      expect(t.getAttribute('text-anchor')).toBe('end');
+      // One line: whole, or cut to its slant with the label as a title.
+      const text = t.textContent ?? '';
+      if (text !== LONG_LABELS[i]) {
+        expect(text.endsWith('…')).toBe(true);
+        expect(t.parentElement?.querySelector('title')?.textContent).toBe(
+          LONG_LABELS[i],
+        );
+      }
+    });
+    // The axis grows to hold the longest slanted label.
+    expect(Number(axisLine(container).getAttribute('height'))).toBeGreaterThan(
+      46,
     );
-    expect(first.textContent).not.toContain(LONG_LABELS[0]);
-    // Still a label under every bar.
-    expect(tickTexts(container)).toHaveLength(LONG_LABELS.length);
   });
 
-  it('labels every n-th bar when bars are too narrow for a label each', () => {
+  it('cuts a tilted label too long for its slant and keeps it as a title', () => {
+    mockChartWidth = 400;
+    const long = 'A very long category name that cannot fit anywhere at all';
+    const { container } = render(
+      <BarChart
+        data={[...DATA.slice(0, 6), { name: long, value: 1 }]}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const last = tickTexts(container)[6];
+    expect(last.textContent?.endsWith('…')).toBe(true);
+    expect(last.textContent!.length * CHAR_WIDTH).toBeLessThanOrEqual(120);
+    expect(last.parentElement?.querySelector('title')?.textContent).toBe(long);
+  });
+
+  it('tilts a dense chart and labels every n-th bar, latest first', () => {
     mockChartWidth = 600;
     const days = Array.from({ length: 40 }, (_, i) => ({
       day: `2026-01-${String(i + 1).padStart(2, '0')}`,
@@ -158,16 +185,16 @@ describe('BarChart category labels (upright bars)', () => {
       />,
     );
     const ticks = tickTexts(container);
-    expect(ticks.length).toBeGreaterThan(1);
-    expect(ticks.length).toBeLessThan(days.length);
-    // None is cut short.
+    // Bars are ~13.5px: every 2nd one, so labels sit 27px apart.
+    expect(ticks).toHaveLength(20);
+    expect(ticks[ticks.length - 1].textContent).toBe('2026-01-40');
     ticks.forEach(t => {
-      const first = t.querySelector('tspan')?.textContent ?? '';
-      expect(first).not.toContain('…');
+      expect(t.getAttribute('transform')).toMatch(/^rotate\(-45,/);
+      expect(t.textContent).not.toContain('…');
     });
   });
 
-  it('labels every other month in full rather than cutting each one', () => {
+  it('tilts one-word labels that do not fit rather than cutting them', () => {
     mockChartWidth = 450;
     const months = Array.from({ length: 12 }, (_, i) => ({
       month: `2026-${String(i + 1).padStart(2, '0')}`,
@@ -182,63 +209,10 @@ describe('BarChart category labels (upright bars)', () => {
       />,
     );
     const ticks = tickTexts(container);
-    // The first month's label would run past the plot's left edge.
-    expect(ticks.map(t => t.textContent)).toEqual([
-      '2026-03',
-      '2026-05',
-      '2026-07',
-      '2026-09',
-      '2026-11',
-    ]);
-  });
-
-  it("keeps a dense chart's labels inside the plot and apart", () => {
-    mockChartWidth = 600;
-    const days = Array.from({ length: 40 }, (_, i) => ({
-      day: `2026-01-${String(i + 1).padStart(2, '0')}`,
-      value: i,
-    }));
-    const { container } = render(
-      <BarChart
-        data={days}
-        categoryKey="day"
-        series={SERIES}
-        disableAnimation
-      />,
+    expect(ticks.map(t => t.textContent)).toEqual(months.map(m => m.month));
+    ticks.forEach(t =>
+      expect(t.getAttribute('transform')).toMatch(/^rotate\(-45,/),
     );
-    const line = axisLine(container);
-    const plotLeft = Number(line.getAttribute('x'));
-    const plotRight = plotLeft + Number(line.getAttribute('width'));
-    const spans = tickTexts(container).map(t => {
-      const half = ((t.textContent ?? '').length * CHAR_WIDTH) / 2;
-      const x = Number(t.getAttribute('x'));
-      return [x - half, x + half];
-    });
-    expect(spans[0][0]).toBeGreaterThanOrEqual(plotLeft - 0.01);
-    expect(spans[spans.length - 1][1]).toBeLessThanOrEqual(plotRight + 0.01);
-    for (let i = 1; i < spans.length; i++) {
-      expect(spans[i][0]).toBeGreaterThan(spans[i - 1][1]);
-    }
-  });
-
-  it('thins one-word labels that do not fit, even on bars over 40px', () => {
-    mockChartWidth = 560;
-    const days = Array.from({ length: 10 }, (_, i) => ({
-      day: `2026-01-${String(i + 10)}`,
-      value: i,
-    }));
-    const { container } = render(
-      <BarChart
-        data={days}
-        categoryKey="day"
-        series={SERIES}
-        disableAnimation
-      />,
-    );
-    const texts = tickTexts(container).map(t => t.textContent ?? '');
-    expect(texts.length).toBeGreaterThan(1);
-    expect(texts.length).toBeLessThan(days.length);
-    texts.forEach(text => expect(text).not.toContain('…'));
   });
 
   it('keeps short labels on one line', () => {

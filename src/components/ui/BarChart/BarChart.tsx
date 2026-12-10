@@ -26,7 +26,7 @@ import { BarChartProps, BarChartSeries } from './BarChart.types';
 import {
   CATEGORY_TICK_LINE_HEIGHT,
   CategoryTick,
-  categoryLabelSlot,
+  widestLabelWord,
 } from './CategoryTick';
 import { useFontsVersion } from './wrapLabel';
 
@@ -139,11 +139,11 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     // Label widths are measured in the page's font: measure again once a
     // web font has loaded.
     const fontsVersion = useFontsVersion();
-    const { labelSlot, thinBelow } = useMemo(
+    const widestWord = useMemo(
       () =>
         isHorizontal
-          ? { labelSlot: 0, thinBelow: 0 }
-          : categoryLabelSlot(
+          ? 0
+          : widestLabelWord(
               data.map(row => {
                 const value = row[categoryKey] ?? '';
                 return categoryTickFormatter
@@ -249,14 +249,14 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   axisLine={axisLine}
                   tickFormatter={categoryTickFormatter}
                   // Every category keeps its label (recharts would drop the
-                  // ones that overlap); long ones wrap instead.
+                  // ones that overlap); long ones wrap, or tilt when a word
+                  // would not fit its bar.
                   interval={0}
                   tick={
                     <CategoryTick
                       onLines={onTickLines}
                       onRemove={onTickRemove}
-                      labelSlot={labelSlot}
-                      thinBelow={thinBelow}
+                      widestWord={widestWord}
                       fontsVersion={fontsVersion}
                     />
                   }
