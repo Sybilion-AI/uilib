@@ -1,3 +1,5 @@
+import { createRef } from 'react';
+
 import { TextWithDeferTooltip } from '#uilib/components/ui/TextWithDeferTooltip';
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -35,7 +37,9 @@ describe('TextWithDeferTooltip', () => {
   it('shows no tooltip when the text fits', () => {
     render(<TextWithDeferTooltip>Short</TextWithDeferTooltip>);
 
-    fireEvent.pointerEnter(screen.getByText('Short'));
+    fireEvent.pointerEnter(screen.getByText('Short'), {
+      pointerType: 'mouse',
+    });
 
     expect(
       document.querySelector('[data-slot="tooltip-content"]'),
@@ -56,7 +60,7 @@ describe('TextWithDeferTooltip', () => {
 
       const text = screen.getByText('A long title that does not fit');
       makeOverflowing(text);
-      fireEvent.pointerEnter(text);
+      fireEvent.pointerEnter(text, { pointerType: 'mouse' });
 
       // The first open wraps the text in the trigger (a new element).
       const trigger = document.querySelector<HTMLElement>(
@@ -79,7 +83,7 @@ describe('TextWithDeferTooltip', () => {
 
       // A later hover opens it again.
       makeOverflowing(trigger);
-      fireEvent.pointerEnter(trigger);
+      fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
       expect(
         document.querySelector('[data-slot="tooltip-content"]'),
       ).toBeInTheDocument();
@@ -117,10 +121,61 @@ describe('TextWithDeferTooltip', () => {
     const text = screen.getByText('A long title that does not fit');
     makeOverflowing(text);
     fireEvent.mouseEnter(text);
-    fireEvent.pointerEnter(text);
+    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
 
     expect(onPointerEnter).toHaveBeenCalledTimes(1);
     expect(onMouseEnter).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).toBeInTheDocument();
+  });
+
+  it('opens for a pen', () => {
+    render(
+      <TextWithDeferTooltip>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.pointerEnter(text, { pointerType: 'pen' });
+
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).toBeInTheDocument();
+  });
+
+  it("does not open when the caller's onPointerEnter prevents it", () => {
+    render(
+      <TextWithDeferTooltip onPointerEnter={event => event.preventDefault()}>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
+
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it("gives the caller's ref the text element", () => {
+    const callerRef = createRef<HTMLDivElement>();
+    render(
+      <TextWithDeferTooltip ref={callerRef}>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    expect(callerRef.current).toBe(text);
+
+    // Still measured through its own ref: it opens when it overflows.
+    makeOverflowing(text);
+    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
     expect(
       document.querySelector('[data-slot="tooltip-content"]'),
     ).toBeInTheDocument();

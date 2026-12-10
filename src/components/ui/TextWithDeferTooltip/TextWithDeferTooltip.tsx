@@ -1,4 +1,10 @@
-import { CSSProperties, PointerEvent, useRef, useState } from 'react';
+import {
+  CSSProperties,
+  PointerEvent,
+  useCallback,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   Tooltip,
@@ -16,6 +22,7 @@ function TextWithDeferTooltip({
   side = 'bottom',
   overTrigger = false,
   onPointerEnter,
+  ref: callerRef,
   ...props
 }: TextWithDeferTooltipProps) {
   // Text that fits stays a plain div. Once it has overflowed, the tooltip
@@ -27,6 +34,16 @@ function TextWithDeferTooltip({
   const [tooltipStyles, setTooltipStyles] = useState<CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
   const cachedFontSizeRef = useRef<string | null>(null);
+
+  // The caller's ref gets the text element too (we measure it through ours).
+  const setRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      ref.current = node;
+      if (typeof callerRef === 'function') callerRef(node);
+      else if (callerRef) callerRef.current = node;
+    },
+    [callerRef],
+  );
 
   /** Measures the text; when it overflows, sizes the tooltip and returns true. */
   const prepareTooltip = () => {
@@ -67,17 +84,17 @@ function TextWithDeferTooltip({
 
   // Pointer, not mouse, events: a pen opens it too. A touch does not, as
   // Radix's own trigger ignores touch (a tap is a click, not a hover). The
-  // caller's own handler still runs.
+  // caller's own handler runs first and can stop it with preventDefault.
   const handlePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
     onPointerEnter?.(event);
-    if (event.pointerType === 'touch') return;
+    if (event.defaultPrevented || event.pointerType === 'touch') return;
     handleOpenChange(true);
   };
 
   const textElement = (
     <div
       {...props}
-      ref={ref}
+      ref={setRef}
       className={className}
       onPointerEnter={handlePointerEnter}
     >
