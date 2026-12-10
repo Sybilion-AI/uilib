@@ -5,6 +5,7 @@ import textWithDeferTooltipGuidance from '#uilib/components/ui/TextWithDeferTool
 import { AppPageHeader } from '../components/AppPageHeader/AppPageHeader';
 import { DocsGuidance } from '../components/DocsGuidance/DocsGuidance';
 import { DocsHeaderActions } from '../docsHeaderActions';
+import S from './TextWithDeferTooltipPage.styl';
 
 const LONG_LABEL =
   'This is a long label that should overflow and show a tooltip on hover.';
@@ -28,7 +29,9 @@ export default function TextWithDeferTooltipPage() {
             padding: 8,
           }}
         >
-          <TextWithDeferTooltip>{LONG_LABEL}</TextWithDeferTooltip>
+          <TextWithDeferTooltip className={S.oneLine}>
+            {LONG_LABEL}
+          </TextWithDeferTooltip>
         </div>
       </PageContentSection>
       <PageContentSection>
@@ -40,7 +43,9 @@ export default function TextWithDeferTooltipPage() {
             padding: 8,
           }}
         >
-          <TextWithDeferTooltip overTrigger>{LONG_LABEL}</TextWithDeferTooltip>
+          <TextWithDeferTooltip className={S.oneLine} overTrigger>
+            {LONG_LABEL}
+          </TextWithDeferTooltip>
         </div>
       </PageContentSection>
     </>

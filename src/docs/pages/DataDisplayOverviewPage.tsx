@@ -25,6 +25,7 @@ import { TextWithDeferTooltip } from '#uilib/components/ui/TextWithDeferTooltip'
 
 import { AppPageHeader } from '../components/AppPageHeader/AppPageHeader';
 import { DocsHeaderActions } from '../docsHeaderActions';
+import TooltipS from './TextWithDeferTooltipPage.styl';
 
 const SAMPLE_ROWS = [
   { name: 'Ada', role: 'Admin', status: 'Active' },
@@ -232,7 +233,9 @@ export default function DataDisplayOverviewPage() {
               border: '1px dashed var(--border)',
             }}
           >
-            <TextWithDeferTooltip>{LONG_TOOLTIP_LABEL}</TextWithDeferTooltip>
+            <TextWithDeferTooltip className={TooltipS.oneLine}>
+              {LONG_TOOLTIP_LABEL}
+            </TextWithDeferTooltip>
           </div>
         </section>
       </PageContentSection>
