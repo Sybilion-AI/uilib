@@ -22,6 +22,7 @@ function TextWithDeferTooltip({
   side = 'bottom',
   overTrigger = false,
   onPointerEnter,
+  onPointerLeave,
   ref: callerRef,
   ...props
 }: TextWithDeferTooltipProps) {
@@ -53,8 +54,8 @@ function TextWithDeferTooltip({
     },
     [callerRef],
   );
-  // Set by the last pointer enter the caller prevented: while set, nothing
-  // opens the tooltip, Radix's own trigger included.
+  // Set by a pointer enter the caller prevented, until the pointer leaves:
+  // meanwhile nothing opens the tooltip, Radix's own trigger included.
   const enterPreventedRef = useRef(false);
 
   /** Measures the text; when it overflows, sizes the tooltip and returns true. */
@@ -104,12 +105,18 @@ function TextWithDeferTooltip({
     handleOpenChange(true);
   };
 
+  const handlePointerLeave = (event: PointerEvent<HTMLDivElement>) => {
+    onPointerLeave?.(event);
+    enterPreventedRef.current = false;
+  };
+
   const textElement = (
     <div
       {...props}
       ref={setRef}
       className={className}
       onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
     >
       {children}
     </div>

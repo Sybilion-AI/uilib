@@ -239,4 +239,41 @@ describe('TextWithDeferTooltip', () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
     expect(callerRef).not.toHaveBeenCalledWith(null);
   });
+
+  it('lets focus open it once the prevented pointer has left', () => {
+    let block = false;
+    render(
+      <TextWithDeferTooltip
+        tabIndex={0}
+        onPointerEnter={event => {
+          if (block) event.preventDefault();
+        }}
+      >
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.pointerEnter(text, { pointerType: 'mouse' });
+    const trigger = document.querySelector<HTMLElement>(
+      '[data-slot="tooltip-trigger"]',
+    )!;
+    fireEvent.pointerDown(trigger);
+    fireEvent.pointerUp(document);
+
+    block = true;
+    makeOverflowing(trigger);
+    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
+    fireEvent.pointerEnter(trigger, { pointerType: 'mouse' });
+    fireEvent.pointerLeave(trigger, { pointerType: 'mouse' });
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.focus(trigger);
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).toBeInTheDocument();
+  });
 });
