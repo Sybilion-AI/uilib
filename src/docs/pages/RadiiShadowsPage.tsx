@@ -21,9 +21,11 @@ const RADIUS_ALIASES = [
 ];
 
 const RADIUS_SEMANTIC = [
-  { token: '--radius-button', px: '10px' },
   { token: '--radius-card', px: '12px' },
   { token: '--radius-input', px: '10px' },
+  { token: '--radius-control-sm', px: '10px' },
+  { token: '--radius-control-md', px: '12px' },
+  { token: '--radius-control-lg', px: '14px' },
 ];
 
 const SHADOWS = [

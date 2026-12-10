@@ -18,9 +18,9 @@
     gap var(--p-2)
     flex-shrink 0
     white-space nowrap
-    border-radius var(--radius-button)
+    border-radius var(--radius-control-md, 12px)
     font-family var(--font-family-body, 'Manrope', sans-serif)
-    font-size 15px
+    font-size var(--control-text-md, 14px)
     font-weight 500
     line-height 1
     outline none
@@ -109,39 +109,42 @@
 
   // Size styles
 
+  // Heights and corners shared with Input, Select and Toggle (ENG-2766).
+  // .round, below, makes any of them a pill.
   .sizeSm
-    height 30px
+    height var(--control-h-sm, 32px)
     padding 0 14px
-    font-size var(--text-sm)
-    border-radius var(--p-5)
+    font-size var(--control-text-sm, 13px)
+    border-radius var(--radius-control-sm, 10px)
 
   .sizeMd
-    height 44px
+    height var(--control-h-md, 40px)
     padding 0 var(--p-4)
-    border-radius var(--p-4)
+    border-radius var(--radius-control-md, 12px)
+    font-size var(--control-text-md, 14px)
 
   .sizeLg
-    height 48px
+    height var(--control-h-lg, 48px)
     padding 0 var(--p-6)
-    font-size var(--text-base)
-    border-radius var(--p-4)
+    font-size var(--control-text-lg, 16px)
+    border-radius var(--radius-control-lg, 14px)
 
-  // Icon buttons: square, sized per size variant, same radius as the size variant
+  // Icon buttons: square, sized per size variant
   .sizeIcon
     padding 0
 
     &.sizeSm
-      width 30px
+      width var(--control-h-sm, 32px)
       padding 0
 
     &.sizeMd
-      width 44px
+      width var(--control-h-md, 40px)
       padding 0
 
     &.sizeLg
-      width 48px
+      width var(--control-h-lg, 48px)
       padding 0
 
-  // Pill corners; after the size rules so it overrides their radius
+  // Pill corners; after the size rules so it overrides their corner
   .round
     border-radius 100px

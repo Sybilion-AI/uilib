@@ -130,9 +130,23 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
-  --radius-button: 10px;
+  --radius-button: var(--radius-control-md);
   --radius-card: 12px;
   --radius-input: 10px;
+
+  /* one height scale and one corner scale for every control: Button, Input,
+     Select, Toggle (ENG-2766). `round` still makes a pill. */
+  --radius-control-sm: 10px;
+  --radius-control-md: 12px;
+  --radius-control-lg: 14px;
+  --control-text-xs: 12px;
+  --control-text-sm: 13px;
+  --control-text-md: 14px;
+  --control-text-lg: 16px;
+  --control-h-xs: 28px;
+  --control-h-sm: 32px;
+  --control-h-md: 40px;
+  --control-h-lg: 48px;
 
   /* design-system shadows */
   --shadow-0: none;

@@ -5,7 +5,6 @@ interface CssExports {
   'size-md': string;
   'size-sm': string;
   'toggle': string;
-  'variant-default': string;
   'variant-outline': string;
   'variant-segmented': string;
 }

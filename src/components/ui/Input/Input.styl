@@ -25,7 +25,7 @@
   &.variant-default
     padding-top 11px
     padding-bottom 11px
-    border-radius var(--radius-input)
+    border-radius var(--radius-control-md, 12px)
     box-shadow 0 0 0 1px var(--border)
 
     &[aria-invalid="true"]
@@ -36,21 +36,34 @@
     &:focus-visible
       box-shadow none
 
-  // Pill corners; after the variant rules so it overrides their radius
-  &.round
-    border-radius 100px
-
+  // Heights shared with Button, Select and Toggle (ENG-2766).
   &.size-sm
-    height 32px
-    font-size var(--text-xs)
+    height var(--control-h-sm, 32px)
+    font-size var(--control-text-sm, 13px)
 
   &.size-md
-    height 40px
-    font-size var(--text-sm)
+    height var(--control-h-md, 40px)
+    font-size var(--control-text-md, 14px)
 
   &.size-lg
-    height 48px
-    font-size var(--text-base)
+    height var(--control-h-lg, 48px)
+    font-size var(--control-text-lg, 16px)
+
+  // A bordered field's corner grows with its size; a clean one has none, so
+  // the component that renders it can set its own (ENG-2766).
+  &.variant-default.size-sm
+    border-radius var(--radius-control-sm, 10px)
+
+  &.variant-default.size-md
+    border-radius var(--radius-control-md, 12px)
+
+  &.variant-default.size-lg
+    border-radius var(--radius-control-lg, 14px)
+
+  // Pill corners; after the size rules so it overrides their corner
+  &.round,
+  &.variant-default.round
+    border-radius 100px
 
   &:placeholder
     color var(--muted-foreground)

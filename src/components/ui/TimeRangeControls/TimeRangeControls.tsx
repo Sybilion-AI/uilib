@@ -88,6 +88,9 @@ export const TimeRangeControls = memo(
         value={toggleValueForTimeRange(timeRange)}
         onValueChange={onTimeRangeChange}
         variant={variant === 'segmented' ? 'segmented' : 'outline'}
+        // sm, as the TimeRangeSelect that replaces it on a phone (ENG-2766).
+        // The segmented variant keeps its own, smaller height.
+        size="sm"
         disabled={loading}
         className={S.timeRangeToggleGroup}
       >

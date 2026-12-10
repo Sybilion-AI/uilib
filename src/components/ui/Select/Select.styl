@@ -51,32 +51,32 @@
     // color var(--muted-foreground)
 
   &[data-size="xs"]
-    height 28px
-    min-height 28px
+    height var(--control-h-xs, 28px)
+    min-height var(--control-h-xs, 28px)
     padding 0 10px
-    border-radius var(--p-4)
-    font-size var(--text-xs)
+    border-radius var(--radius-control-sm, 10px)
+    font-size var(--control-text-xs, 12px)
 
   &[data-size="sm"]
-    height 32px
-    min-height 32px
+    height var(--control-h-sm, 32px)
+    min-height var(--control-h-sm, 32px)
     padding 0 14px
-    border-radius var(--p-4)
-    font-size 13px
+    border-radius var(--radius-control-sm, 10px)
+    font-size var(--control-text-sm, 13px)
 
   &[data-size="md"]
-    height 40px
-    min-height 40px
+    height var(--control-h-md, 40px)
+    min-height var(--control-h-md, 40px)
     padding 0 14px
-    border-radius var(--p-4)
-    font-size var(--text-sm)
+    border-radius var(--radius-control-md, 12px)
+    font-size var(--control-text-md, 14px)
 
   &[data-size="lg"]
-    height 48px
-    min-height 48px
+    height var(--control-h-lg, 48px)
+    min-height var(--control-h-lg, 48px)
     padding 0 var(--p-6)
-    border-radius var(--p-4)
-    font-size var(--text-base)
+    border-radius var(--radius-control-lg, 14px)
+    font-size var(--control-text-lg, 16px)
 
   // Pill corners; after the size rules so it overrides their radius
   &.round

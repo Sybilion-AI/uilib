@@ -46,8 +46,7 @@
     :global(.dark) &
       box-shadow 0 0 0 3px var(--destructive-40)
 
-.variant-default
-  border-radius 0.375rem
+// .variant-default sets no corner: the size class does (ENG-2766).
 
 .variant-outline
   border none
@@ -84,20 +83,24 @@
     color var(--foreground)
     box-shadow 0 1px 2px 0 rgba(0, 0, 0, 0.08)
 
+// Heights and corners shared with Button, Input and Select (ENG-2766).
 .size-sm
-  height 1.75rem
+  height var(--control-h-sm, 32px)
   padding-left 0.75rem
   padding-right 0.75rem
-  border-radius 0.375rem
+  border-radius var(--radius-control-sm, 10px)
+  font-size var(--control-text-sm, 13px)
 
 .size-md
-  height 1.75rem
-  padding-left 0.75rem
-  padding-right 0.75rem
-  border-radius 0.375rem
-
-.size-lg
-  height 2rem
+  height var(--control-h-md, 40px)
   padding-left 0.875rem
   padding-right 0.875rem
-  border-radius 0.5rem
+  border-radius var(--radius-control-md, 12px)
+  font-size var(--control-text-md, 14px)
+
+.size-lg
+  height var(--control-h-lg, 48px)
+  padding-left var(--p-6)
+  padding-right var(--p-6)
+  border-radius var(--radius-control-lg, 14px)
+  font-size var(--control-text-lg, 16px)
