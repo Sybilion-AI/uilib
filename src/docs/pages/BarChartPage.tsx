@@ -38,7 +38,7 @@ const ACCURACY_SERIES: BarChartSeries[] = [
 
 const formatPercent = (value: number) => `${value}%`;
 
-// Seven invented cost drivers: every bar keeps its label, long ones wrap.
+// Seven invented cost drivers: long labels, so the bars turn sideways.
 const COST_DRIVERS: BarChartDatum[] = [
   { driver: 'Feedstock price change', impact: 12 },
   { driver: 'Energy surcharge', impact: 7 },
@@ -133,7 +133,7 @@ export default function BarChartPage() {
       <PageContentSection>
         <SectionHeader
           title="Long category labels"
-          description="Every bar keeps its label: long ones wrap, or tilt when a word would not fit its bar."
+          description="Long labels turn the bars sideways by themselves, so each label reads in full beside its bar."
           withMargin
         />
         <BarChart

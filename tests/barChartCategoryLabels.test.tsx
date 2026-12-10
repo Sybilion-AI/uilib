@@ -67,6 +67,23 @@ const LONG_LABELS = [
   'Supplier margin',
 ];
 const DATA = LONG_LABELS.map((name, i) => ({ name, value: 10 + i }));
+// Twelve invented short labels (at most 80px at 7px a character), some of
+// two words: an upright chart keeps them.
+const SHORT_LABELS = [
+  'Oil price',
+  'Gas',
+  'Copper',
+  'Nickel',
+  'Cobalt',
+  'Tin',
+  'Zinc',
+  'Lead',
+  'Steel',
+  'Iron ore',
+  'Coal',
+  'Power',
+];
+const SHORT_DATA = SHORT_LABELS.map((name, i) => ({ name, value: 10 + i }));
 const SERIES = [{ key: 'value', label: 'Change' }];
 
 const axisLine = (container: HTMLElement) =>
@@ -79,42 +96,197 @@ const tickTexts = (container: HTMLElement) =>
     ),
   );
 
+const sideTickTexts = (container: HTMLElement) =>
+  Array.from(
+    container.querySelectorAll(
+      '.recharts-yAxis-tick-labels .recharts-cartesian-axis-tick-value',
+    ),
+  );
+
+const tspans = (t: Element) =>
+  Array.from(t.querySelectorAll('tspan')).map(s => s.textContent ?? '');
+
+describe('BarChart category labels (long labels)', () => {
+  it('turns an upright chart with a long label sideways', () => {
+    const { container } = render(
+      <BarChart
+        data={DATA}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    // The bottom axis holds the values now, not the names.
+    expect(tickTexts(container).map(t => t.textContent)).not.toContain(
+      LONG_LABELS[1],
+    );
+    const ticks = sideTickTexts(container);
+    expect(ticks).toHaveLength(LONG_LABELS.length);
+    // Every label in full beside its bar, never cut.
+    ticks.forEach((t, i) => {
+      expect(tspans(t).join(' ')).toBe(LONG_LABELS[i]);
+      expect(t.textContent).not.toContain('…');
+      expect(t.getAttribute('text-anchor')).toBe('end');
+    });
+  });
+
+  it('wraps a label longer than the label column between words, uncut', () => {
+    const long = 'A very long category name that cannot fit anywhere at all';
+    const { container } = render(
+      <BarChart
+        data={[...DATA.slice(0, 6), { name: long, value: 1 }]}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const lines = tspans(sideTickTexts(container)[6]);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join(' ')).toBe(long);
+    // The label column is at most 160px wide.
+    lines.forEach(line =>
+      expect(line.length * CHAR_WIDTH).toBeLessThanOrEqual(160),
+    );
+  });
+
+  it('widens the label column for one long word rather than cut it', () => {
+    // 30 characters: 210px, wider than the 160px column.
+    const word = 'Polytetrafluoroethylene-coated';
+    const { container } = render(
+      <BarChart
+        data={[{ name: word, value: 1 }]}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    expect(sideTickTexts(container)[0].textContent).toBe(word);
+  });
+
+  it('cuts only a word wider than 240px, keeping the label as a title', () => {
+    const word = 'Polytetrafluoroethylene-coated-fasteners';
+    const { container } = render(
+      <BarChart
+        data={[{ name: word, value: 1 }]}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const tick = sideTickTexts(container)[0];
+    expect(tick.textContent?.endsWith('…')).toBe(true);
+    expect(tick.textContent!.length * CHAR_WIDTH).toBeLessThanOrEqual(240);
+    expect(tick.parentElement?.querySelector('title')?.textContent).toBe(word);
+  });
+
+  it('keeps more than 12 bars upright, even with long labels', () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({
+      name: `Supplier site number ${i + 1}`,
+      value: i,
+    }));
+    const { container } = render(
+      <BarChart
+        data={many}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    // The side axis holds the values; the names stay under the bars.
+    expect(sideTickTexts(container).map(t => t.textContent)).not.toContain(
+      many[12].name,
+    );
+    expect(tickTexts(container).length).toBeGreaterThan(0);
+  });
+
+  it('grows a chart with a given height when its rows need more room', () => {
+    const { container } = render(
+      <BarChart
+        data={DATA}
+        categoryKey="name"
+        series={SERIES}
+        height={120}
+        disableAnimation
+      />,
+    );
+    const box = container.querySelector<HTMLElement>('[data-chart]');
+    expect(box?.style.height).toBe('120px');
+    expect(box?.style.minHeight).toBe(`${7 * 28 + 30 + 10}px`);
+  });
+
+  it('draws full labels beside bars asked for sideways too', () => {
+    const { container } = render(
+      <BarChart
+        data={DATA}
+        categoryKey="name"
+        series={SERIES}
+        orientation="horizontal"
+        disableAnimation
+      />,
+    );
+    const ticks = sideTickTexts(container);
+    expect(ticks.map(t => tspans(t).join(' '))).toEqual(LONG_LABELS);
+  });
+
+  it('grows the chart so each bar has room for its label', () => {
+    const { container } = render(
+      <BarChart
+        data={DATA}
+        categoryKey="name"
+        series={SERIES}
+        disableAnimation
+      />,
+    );
+    const box = container.querySelector<HTMLElement>('[data-chart]');
+    // Seven one-line rows of 28px, the value axis (30px) and margins (10px).
+    expect(box?.style.minHeight).toBe(`${7 * 28 + 30 + 10}px`);
+  });
+
+  it('turns sideways when the formatted label is long', () => {
+    const { container } = render(
+      <BarChart
+        data={[{ month: 'Jan', value: 1 }]}
+        categoryKey="month"
+        series={SERIES}
+        categoryTickFormatter={v => `Deliveries in ${v} 2026`}
+        disableAnimation
+      />,
+    );
+    expect(sideTickTexts(container).map(t => t.textContent)).toEqual([
+      'Deliveries in Jan 2026',
+    ]);
+  });
+});
+
 describe('BarChart category labels (upright bars)', () => {
   it('shows a label for every bar, even when they would overlap', () => {
     const { container } = render(
       <BarChart
-        data={DATA}
+        data={SHORT_DATA}
         categoryKey="name"
         series={SERIES}
         disableAnimation
       />,
     );
     const ticks = tickTexts(container);
-    expect(ticks).toHaveLength(LONG_LABELS.length);
-    LONG_LABELS.forEach((label, i) => {
-      // Wrapped lines join back to the whole label.
-      const words = Array.from(ticks[i].querySelectorAll('tspan'))
-        .map(t => t.textContent)
-        .join(' ');
-      expect(words).toBe(label);
-    });
+    expect(ticks).toHaveLength(SHORT_LABELS.length);
+    // Wrapped lines join back to the whole label.
+    ticks.forEach((t, i) => expect(tspans(t).join(' ')).toBe(SHORT_LABELS[i]));
   });
 
-  it('wraps a long label onto several lines and grows the axis for them', () => {
+  it('wraps a label onto several lines and grows the axis for them', () => {
     const { container } = render(
       <BarChart
-        data={DATA}
+        data={SHORT_DATA}
         categoryKey="name"
         series={SERIES}
         disableAnimation
       />,
     );
-    const ticks = tickTexts(container);
-    const lines = ticks.map(t =>
-      Array.from(t.querySelectorAll('tspan')).map(s => s.textContent ?? ''),
-    );
-    expect(lines[0]).toEqual(['Feedstock', 'price change']);
-    const slot = Number(axisLine(container).getAttribute('width')) / 7;
+    const lines = tickTexts(container).map(tspans);
+    expect(lines[0]).toEqual(['Oil', 'price']);
+    const slot =
+      Number(axisLine(container).getAttribute('width')) / SHORT_LABELS.length;
     lines.flat().forEach(line => {
       expect(line.length * CHAR_WIDTH).toBeLessThanOrEqual(slot);
     });
@@ -126,48 +298,22 @@ describe('BarChart category labels (upright bars)', () => {
     mockChartWidth = 400;
     const { container } = render(
       <BarChart
-        data={DATA}
+        data={SHORT_DATA}
         categoryKey="name"
         series={SERIES}
         disableAnimation
       />,
     );
     const ticks = tickTexts(container);
-    expect(ticks).toHaveLength(LONG_LABELS.length);
-    expect(ticks[1].textContent).toBe('Energy surcharge');
-    ticks.forEach((t, i) => {
+    expect(ticks.map(t => t.textContent)).toEqual(SHORT_LABELS);
+    ticks.forEach(t => {
       expect(t.getAttribute('transform')).toMatch(/^rotate\(-45,/);
       expect(t.getAttribute('text-anchor')).toBe('end');
-      // One line: whole, or cut to its slant with the label as a title.
-      const text = t.textContent ?? '';
-      if (text !== LONG_LABELS[i]) {
-        expect(text.endsWith('…')).toBe(true);
-        expect(t.parentElement?.querySelector('title')?.textContent).toBe(
-          LONG_LABELS[i],
-        );
-      }
     });
     // The axis grows to hold the longest slanted label.
     expect(Number(axisLine(container).getAttribute('height'))).toBeGreaterThan(
-      46,
+      30,
     );
-  });
-
-  it('cuts a tilted label too long for its slant and keeps it as a title', () => {
-    mockChartWidth = 400;
-    const long = 'A very long category name that cannot fit anywhere at all';
-    const { container } = render(
-      <BarChart
-        data={[...DATA.slice(0, 6), { name: long, value: 1 }]}
-        categoryKey="name"
-        series={SERIES}
-        disableAnimation
-      />,
-    );
-    const last = tickTexts(container)[6];
-    expect(last.textContent?.endsWith('…')).toBe(true);
-    expect(last.textContent!.length * CHAR_WIDTH).toBeLessThanOrEqual(120);
-    expect(last.parentElement?.querySelector('title')?.textContent).toBe(long);
   });
 
   it('tilts a dense chart and labels every n-th bar, latest first', () => {

@@ -38,12 +38,19 @@ export type CategoryTickProps = Partial<XAxisTickContentProps> & {
   widestWord?: number;
   /** Changes when web fonts finish loading, so the label is measured again. */
   fontsVersion?: number;
+  /** The chart's font, which labels are measured in. */
+  fontFamily?: string;
 };
 
-const measure = (text: string) => measureLabel(text, TICK_FONT_SIZE);
+/** Measures a label in the chart's text size and `fontFamily`. */
+export const labelMeasure =
+  (fontFamily = '') =>
+  (text: string) =>
+    measureLabel(text, TICK_FONT_SIZE, fontFamily);
 
 /** Width (px) of the widest word of all the labels. */
-export function widestLabelWord(labels: string[]): number {
+export function widestLabelWord(labels: string[], fontFamily = ''): number {
+  const measure = labelMeasure(fontFamily);
   let widest = 0;
   for (const label of labels) {
     for (const word of label.split(BREAKABLE_SPACE)) {
@@ -77,7 +84,9 @@ export function CategoryTick({
   onRemove,
   widestWord = 0,
   fontsVersion = 0,
+  fontFamily = '',
 }: CategoryTickProps) {
+  const measure = labelMeasure(fontFamily);
   const value = payload?.value;
   const text = tickFormatter
     ? tickFormatter(value, index)
@@ -116,7 +125,7 @@ export function CategoryTick({
       slant: tilted ? measure(wrapped.lines[0] ?? '') : 0,
     };
     // fontsVersion: measure again with the loaded font.
-  }, [shown, text, maxWidth, tilted, fontsVersion]);
+  }, [shown, text, maxWidth, tilted, fontsVersion, fontFamily]);
   // Axis height this label needs, in lines of the flat layout.
   const axisLines = !shown
     ? 1
