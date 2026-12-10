@@ -17,10 +17,11 @@ function TextWithDeferTooltip({
   overTrigger = false,
   ...props
 }: TextWithDeferTooltipProps) {
-  // The text always sits inside the tooltip trigger and only `open` changes.
-  // Mounting or dropping the wrapper on hover or close would rebuild the text
-  // element (Radix closes the tooltip on pointerdown), so a click on it would
-  // never reach it or a link around it.
+  // Text that fits stays a plain div. Once it has overflowed, the tooltip
+  // wrapper stays mounted and only `open` changes: dropping the wrapper on
+  // close would rebuild the text element (Radix closes the tooltip on
+  // pointerdown), so a click on it would never reach it or a link around it.
+  const [withTooltip, setWithTooltip] = useState(false);
   const [open, setOpen] = useState(false);
   const [tooltipStyles, setTooltipStyles] = useState<CSSProperties>({});
   const ref = useRef<HTMLDivElement>(null);
@@ -55,6 +56,7 @@ function TextWithDeferTooltip({
     }
 
     setTooltipStyles(styles);
+    setWithTooltip(true);
     return true;
   };
 
@@ -62,20 +64,24 @@ function TextWithDeferTooltip({
     setOpen(next && prepareTooltip());
   };
 
+  const textElement = (
+    <div
+      ref={ref}
+      className={className}
+      onMouseEnter={() => handleOpenChange(true)}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+
+  if (!withTooltip) return textElement;
+
   const tooltipSide = overTrigger ? 'bottom' : side;
 
   return (
     <Tooltip open={open} onOpenChange={handleOpenChange}>
-      <TooltipTrigger asChild>
-        <div
-          ref={ref}
-          className={className}
-          onMouseEnter={() => handleOpenChange(true)}
-          {...props}
-        >
-          {children}
-        </div>
-      </TooltipTrigger>
+      <TooltipTrigger asChild>{textElement}</TooltipTrigger>
       {/* Only while open: the over-the-text placement runs a frame loop. */}
       {open && (
         <TooltipContent

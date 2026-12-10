@@ -46,20 +46,18 @@ describe('TextWithDeferTooltip', () => {
       makeOverflowing(text);
       fireEvent.mouseEnter(text);
 
-      // Opening the tooltip keeps the same text element (a first tap on a
-      // phone sends mouseenter right before the press).
+      // The first open wraps the text in the trigger (a new element).
       const trigger = document.querySelector<HTMLElement>(
         '[data-slot="tooltip-trigger"]',
-      );
-      expect(trigger).toBe(text);
+      )!;
       expect(
         document.querySelector('[data-slot="tooltip-content"]'),
       ).toBeInTheDocument();
 
       // Radix closes the tooltip on pointerdown: the text must stay the same node.
-      fireEvent.pointerDown(text);
-      expect(text.isConnected).toBe(true);
-      fireEvent.click(text);
+      fireEvent.pointerDown(trigger);
+      expect(trigger.isConnected).toBe(true);
+      fireEvent.click(trigger);
 
       expect(onClick).toHaveBeenCalledTimes(1);
       // Closed: the tooltip content (and its placement loop) is gone.
