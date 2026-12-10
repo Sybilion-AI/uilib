@@ -9,8 +9,20 @@ class ResizeObserverMock {
   disconnect() {}
 }
 
+// jsdom has no PointerEvent: without one an event's pointerType is lost.
+class PointerEventMock extends MouseEvent {
+  pointerType: string;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerType = init.pointerType ?? 'mouse';
+  }
+}
+
 beforeAll(() => {
-  Object.assign(globalThis, { ResizeObserver: ResizeObserverMock });
+  Object.assign(globalThis, {
+    ResizeObserver: ResizeObserverMock,
+    PointerEvent: globalThis.PointerEvent ?? PointerEventMock,
+  });
 });
 
 // jsdom has no layout: make the text report that it overflows its box.
@@ -23,7 +35,7 @@ describe('TextWithDeferTooltip', () => {
   it('shows no tooltip when the text fits', () => {
     render(<TextWithDeferTooltip>Short</TextWithDeferTooltip>);
 
-    fireEvent.mouseEnter(screen.getByText('Short'));
+    fireEvent.pointerEnter(screen.getByText('Short'));
 
     expect(
       document.querySelector('[data-slot="tooltip-content"]'),
@@ -44,7 +56,7 @@ describe('TextWithDeferTooltip', () => {
 
       const text = screen.getByText('A long title that does not fit');
       makeOverflowing(text);
-      fireEvent.mouseEnter(text);
+      fireEvent.pointerEnter(text);
 
       // The first open wraps the text in the trigger (a new element).
       const trigger = document.querySelector<HTMLElement>(
@@ -67,10 +79,50 @@ describe('TextWithDeferTooltip', () => {
 
       // A later hover opens it again.
       makeOverflowing(trigger);
-      fireEvent.mouseEnter(trigger);
+      fireEvent.pointerEnter(trigger);
       expect(
         document.querySelector('[data-slot="tooltip-content"]'),
       ).toBeInTheDocument();
     },
   );
+
+  it('does not open on a touch', () => {
+    render(
+      <TextWithDeferTooltip>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.pointerEnter(text, { pointerType: 'touch' });
+
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the caller's own pointer and mouse handlers", () => {
+    const onPointerEnter = jest.fn();
+    const onMouseEnter = jest.fn();
+    render(
+      <TextWithDeferTooltip
+        onPointerEnter={onPointerEnter}
+        onMouseEnter={onMouseEnter}
+      >
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.mouseEnter(text);
+    fireEvent.pointerEnter(text);
+
+    expect(onPointerEnter).toHaveBeenCalledTimes(1);
+    expect(onMouseEnter).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).toBeInTheDocument();
+  });
 });

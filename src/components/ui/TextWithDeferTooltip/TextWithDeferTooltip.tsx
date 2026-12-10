@@ -1,4 +1,4 @@
-import { CSSProperties, useRef, useState } from 'react';
+import { CSSProperties, PointerEvent, useRef, useState } from 'react';
 
 import {
   Tooltip,
@@ -15,6 +15,7 @@ function TextWithDeferTooltip({
   maxWidth,
   side = 'bottom',
   overTrigger = false,
+  onPointerEnter,
   ...props
 }: TextWithDeferTooltipProps) {
   // Text that fits stays a plain div. Once it has overflowed, the tooltip
@@ -64,12 +65,21 @@ function TextWithDeferTooltip({
     setOpen(next && prepareTooltip());
   };
 
+  // Pointer, not mouse, events: a pen opens it too. A touch does not, as
+  // Radix's own trigger ignores touch (a tap is a click, not a hover). The
+  // caller's own handler still runs.
+  const handlePointerEnter = (event: PointerEvent<HTMLDivElement>) => {
+    onPointerEnter?.(event);
+    if (event.pointerType === 'touch') return;
+    handleOpenChange(true);
+  };
+
   const textElement = (
     <div
+      {...props}
       ref={ref}
       className={className}
-      onMouseEnter={() => handleOpenChange(true)}
-      {...props}
+      onPointerEnter={handlePointerEnter}
     >
       {children}
     </div>
