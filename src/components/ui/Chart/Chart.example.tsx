@@ -3,6 +3,7 @@ import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
 
 import { ChartContainer } from './Chart';
 import type { ChartConfig } from './Chart.types';
+import { getChartSeriesColor } from './chartSeriesPalette';
 
 const DATA = [
   { month: 'Jan', v: 12 },
@@ -12,7 +13,7 @@ const DATA = [
 ];
 
 const config = {
-  v: { label: 'Value', color: 'hsl(var(--chart-1))' },
+  v: { label: 'Value', color: getChartSeriesColor(0) },
 } satisfies ChartConfig;
 
 export function ChartExample() {
@@ -26,7 +27,7 @@ export function ChartExample() {
           <Line
             dataKey="v"
             type="linear"
-            stroke="var(--color-chart-1)"
+            stroke="var(--color-v)"
             strokeWidth={2}
             dot={false}
           />
