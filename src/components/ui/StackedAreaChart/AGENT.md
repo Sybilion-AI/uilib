@@ -17,7 +17,7 @@ StackedAreaChart shows how a total is built from parts over time: cost layers st
 - Expect zones to change at rows: a crossing between two rows shows at the next row. Hiding a layer or the compare line in the legend updates the margin, the zones and the weights to match what is drawn.
 - Give each layer a `label`; the legend and tooltip use it.
 - Keep `margin.pct` in the host's state and pass it on every change; the margin layer stays mounted, so typing does not redraw the chart.
-- Set `dotLonePoints` on an overlay that can have a value with gaps on both sides (for example one price paid): such a value draws no line, so it gets a dot.
+- An overlay value with gaps on both sides (for example one price paid) draws no line, so it gets a dot; set the overlay's `dotLonePoints: false` to leave it out.
 - Expect no layer weights in the legend when no row has every layer: a row with a missing layer has no true total.
 - Set `yearTicks` for multi-year monthly data so the axis reads one label per year.
 - Pass `hiddenKeys` and `onToggleKey` when the host must remember which series are hidden.

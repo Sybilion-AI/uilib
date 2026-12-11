@@ -32,7 +32,7 @@ export interface StackedAreaChartOverlay {
   compare?: boolean;
   /**
    * Dot a value with no value in the rows on either side: the line is not
-   * drawn across gaps, so such a value would otherwise not show.
+   * drawn across gaps, so such a value would otherwise not show (default: on).
    */
   dotLonePoints?: boolean;
 }

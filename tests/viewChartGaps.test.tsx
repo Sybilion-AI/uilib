@@ -197,7 +197,7 @@ describe('BaseChartWrapper lines with gaps', () => {
 });
 
 describe('BaseChartWrapper lone points by default', () => {
-  it('draws no dots it was not asked for', () => {
+  it('dots the values a gap leaves alone, so none is hidden', () => {
     const { container } = lineChart({
       chartData: [
         { date: '2024-01-01', historical_a: 1 },
@@ -205,6 +205,19 @@ describe('BaseChartWrapper lone points by default', () => {
         { date: '2024-03-01', historical_a: 3 },
       ],
       historyData: [{ id: 'a', name: 'A', color: '#000' }],
+    });
+    expect(container.querySelectorAll('circle[r="3"]').length).toBe(2);
+  });
+
+  it('draws no such dots when turned off', () => {
+    const { container } = lineChart({
+      chartData: [
+        { date: '2024-01-01', historical_a: 1 },
+        { date: '2024-02-01' },
+        { date: '2024-03-01', historical_a: 3 },
+      ],
+      historyData: [{ id: 'a', name: 'A', color: '#000' }],
+      dotLonePoints: false,
     });
     expect(container.querySelectorAll('circle[r="3"]').length).toBe(0);
   });

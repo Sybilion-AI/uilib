@@ -669,13 +669,13 @@ describe('StackedAreaChart overlay marks', () => {
     expect(dots[0]).toHaveAttribute('r', '3');
   });
 
-  it('draws no dot for a single value unless asked', () => {
+  it('draws no dot for a single value when turned off', () => {
     const { container } = render(
       <StackedAreaChart
         data={ONE_PAID}
         xKey="date"
         layers={LAYERS}
-        overlays={[{ key: 'paid' }]}
+        overlays={[{ key: 'paid', dotLonePoints: false }]}
       />,
     );
     expect(

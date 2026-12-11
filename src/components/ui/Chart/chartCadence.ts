@@ -209,9 +209,9 @@ const hasValue = (v: unknown) =>
  * Whether the series under `key` should be drawn across rows it has no value
  * for: when, read on its own dates, it comes regularly and less often than
  * the rows (`chartCadence`; with no chart cadence, rows of mixed dates, any
- * regular cadence) and misses none of its own periods. A first step shorter
- * than the rest (a forecast joined to its history the month before) does not
- * count. Otherwise every row with no value is a gap. Two values alone are
+ * regular cadence) and misses none of its own periods. The first value does
+ * not count when three follow it (a forecast joined to its history sits
+ * there). Otherwise every row with no value is a gap. Two values alone are
  * never enough to tell.
  */
 export function seriesSpansRows(
@@ -227,14 +227,9 @@ export function seriesSpansRows(
     if (!p) return false;
     times.push(p.time);
   }
-  if (times.length > 3) {
-    const first = times[1] - times[0];
-    let rest = Infinity;
-    for (let i = 2; i < times.length; i += 1) {
-      rest = Math.min(rest, times[i] - times[i - 1]);
-    }
-    if (first < rest) times.shift();
-  }
+  // The first value is left out of the reading (with enough after it): a
+  // forecast's join to its history sits there, at any distance.
+  if (times.length > 3) times.shift();
   const own = detectCadence(times);
   if (!own) return false;
   if (chartCadence && RANK[own] <= RANK[chartCadence]) return false;

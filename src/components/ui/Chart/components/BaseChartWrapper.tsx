@@ -163,7 +163,7 @@ export interface BaseChartWrapperProps {
   showEndDots?: boolean;
   /**
    * Dot a value with no value on either side, which its line, broken at
-   * every gap, would leave invisible (default: off).
+   * every gap, would leave invisible (default: on, so no value is hidden).
    */
   dotLonePoints?: boolean;
   formatDate?: (value: string, detailed?: boolean) => string;
@@ -322,7 +322,7 @@ const BaseChartWrapperContent = forwardRef<
     smooth = false,
     historyOnTop,
     showEndDots,
-    dotLonePoints,
+    dotLonePoints = true,
     formatDate: formatDateProp,
     labelFormatter,
     onLegendClick,

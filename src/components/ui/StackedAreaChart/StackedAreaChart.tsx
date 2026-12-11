@@ -149,19 +149,14 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
     // A period missing between two dated rows gets an empty row: the stack
     // and every line break there. An overlay that comes less often than the
     // rows and misses none of its own periods is drawn across them.
+    const overlayKeysJoined = joinKeys(overlays.map(o => o.key));
     const { rows: data, cadence } = useMemo(
       () => fillMissingPeriods(dataProp, xKey),
       [dataProp, xKey],
     );
     const spanning = useMemo(
-      () =>
-        spanningKeys(
-          data,
-          overlays.map(o => o.key),
-          xKey,
-          cadence,
-        ),
-      [data, overlays, xKey, cadence],
+      () => spanningKeys(data, splitKeys(overlayKeysJoined), xKey, cadence),
+      [data, overlayKeysJoined, xKey, cadence],
     );
     const curve = lineCurve(smooth);
     const legend = useLegendState();
@@ -206,7 +201,9 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
       () => (showWeights ? stackWeights(data, visibleKeys) : undefined),
       [showWeights, data, visibleKeys],
     );
-    const asBars = rows.length < barsBelow;
+    // Counted on the rows given: the empty rows added for missing periods
+    // do not turn bars into areas.
+    const asBars = dataProp.length < barsBelow;
     // The source rows by x, so the tooltip can list the layer values of a
     // row whose stack is not drawn (stackRows leaves them out there).
     const sourceByX = useMemo(
@@ -420,7 +417,7 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
             {overlays.map(overlay => {
               const color = overlayColor(overlay);
               const spans = spanning.has(overlay.key);
-              const lone = !asBars && !spans && overlay.dotLonePoints;
+              const lone = !asBars && !spans && (overlay.dotLonePoints ?? true);
               // A value with no value in the rows on either side draws no
               // line at all: it gets a dot.
               const hasValue = (i: number) => isNumber(rows[i]?.[overlay.key]);
