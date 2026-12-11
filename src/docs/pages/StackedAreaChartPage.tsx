@@ -138,7 +138,7 @@ export default function StackedAreaChartPage() {
       <PageContentSection>
         <SectionHeader
           title="A lone price"
-          description="A market line, and a single price paid shown as a dot with dotLonePoints (a line with one value draws nothing)."
+          description="A market line, and a single price paid: a value with no value on either side draws no line, so it is shown as a dot."
           withMargin
         />
         <StackedAreaChart

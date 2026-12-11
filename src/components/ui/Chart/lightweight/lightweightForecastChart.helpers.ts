@@ -93,7 +93,16 @@ function distinctTimes<P extends { time: UTCTimestamp }>(points: P[]): P[] {
 /** The rows with every missing period added, and whether `key` spans rows. */
 function filledFor(rows: ChartDataPoint[], key: string) {
   const { rows: filled, cadence } = fillMissingPeriods(rows, 'date');
-  return { filled, spans: seriesSpansRows(filled, key, 'date', cadence) };
+  return {
+    filled,
+    spans: seriesSpansRows(
+      filled,
+      key,
+      'date',
+      cadence,
+      key.startsWith('forecast_'),
+    ),
+  };
 }
 
 function buildLineData(rows: ChartDataPoint[], key: string): LinePoint[] {

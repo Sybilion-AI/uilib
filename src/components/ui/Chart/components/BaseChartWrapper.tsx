@@ -391,6 +391,8 @@ const BaseChartWrapperContent = forwardRef<
         seriesKeysJoined.split('\u0000'),
         'date',
         chartCadence,
+        // A forecast may start with its join to a history line.
+        key => key.startsWith('forecast_'),
       ),
     [chartData, seriesKeysJoined, chartCadence],
   );

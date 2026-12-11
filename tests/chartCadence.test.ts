@@ -166,7 +166,9 @@ describe('seriesSpansRows', () => {
 
   it('spans a quarterly forecast joined to its history the month before', () => {
     const joined = rows.map((r, i) => (i === 2 ? { ...r, q: 3 } : r));
-    expect(seriesSpansRows(joined.slice(2), 'q', 'date', 'month')).toBe(true);
+    expect(seriesSpansRows(joined.slice(2), 'q', 'date', 'month', true)).toBe(
+      true,
+    );
   });
 
   it('spans a line whose dates differ from the other line’s', () => {
@@ -180,6 +182,18 @@ describe('seriesSpansRows', () => {
     ];
     expect(seriesSpansRows(mixed, 'a', 'date', null)).toBe(true);
     expect(seriesSpansRows(mixed, 'b', 'date', null)).toBe(true);
+  });
+
+  it('reads a history from its first value', () => {
+    // Mar, then Sep, Dec, Mar: June is missing, so no span.
+    const history = [
+      { date: '2023-03-01', h: 1 },
+      { date: '2023-06-01' },
+      { date: '2023-09-01', h: 3 },
+      { date: '2023-12-01', h: 4 },
+      { date: '2024-03-01', h: 5 },
+    ];
+    expect(seriesSpansRows(history, 'h', 'date', 'month')).toBe(false);
   });
 
   it('never draws a line across its own missing periods', () => {

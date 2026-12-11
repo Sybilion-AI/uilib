@@ -136,7 +136,7 @@ export const ChartLines = memo(
     disableHistoricalAnimation = false,
     historyOnTop = false,
     showEndDots = true,
-    dotLonePoints = false,
+    dotLonePoints = true,
     smooth = false,
     spanningKeys,
   }: {
@@ -159,7 +159,7 @@ export const ChartLines = memo(
     historyOnTop?: boolean;
     /** Mark each line's last point with a dot (default: on). */
     showEndDots?: boolean;
-    /** Dot a value with no value on either side (default: off). */
+    /** Dot a value with no value on either side (default: on). */
     dotLonePoints?: boolean;
     /** Draw the lines as curves (default: straight between points). */
     smooth?: boolean;

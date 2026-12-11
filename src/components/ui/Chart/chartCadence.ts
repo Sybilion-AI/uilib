@@ -209,16 +209,18 @@ const hasValue = (v: unknown) =>
  * Whether the series under `key` should be drawn across rows it has no value
  * for: when, read on its own dates, it comes regularly and less often than
  * the rows (`chartCadence`; with no chart cadence, rows of mixed dates, any
- * regular cadence) and misses none of its own periods. The first value does
- * not count when three follow it (a forecast joined to its history sits
- * there). Otherwise every row with no value is a gap. Two values alone are
- * never enough to tell.
+ * regular cadence) and misses none of its own periods. For a `joined` series
+ * (a forecast joined to its history) the first value does not count when
+ * three follow it. Otherwise every row with no value is a gap. Two values
+ * alone are never enough to tell.
  */
 export function seriesSpansRows(
   rows: readonly Record<string, unknown>[],
   key: string,
   xKey: string,
   chartCadence: Cadence | null,
+  /** The series starts with a join to another line (a forecast's to its history). */
+  joined = false,
 ): boolean {
   const times: number[] = [];
   for (const row of rows) {
@@ -227,9 +229,9 @@ export function seriesSpansRows(
     if (!p) return false;
     times.push(p.time);
   }
-  // The first value is left out of the reading (with enough after it): a
-  // forecast's join to its history sits there, at any distance.
-  if (times.length > 3) times.shift();
+  // A join to another line (a forecast's to its history) is left out of the
+  // reading, at any distance, when enough values follow it.
+  if (joined && times.length > 3) times.shift();
   const own = detectCadence(times);
   if (!own) return false;
   if (chartCadence && RANK[own] <= RANK[chartCadence]) return false;
@@ -245,8 +247,10 @@ export function spanningKeys(
   keys: readonly string[],
   xKey: string,
   chartCadence: Cadence | null,
+  /** Whether a key's series starts with a join to another line. */
+  isJoined: (key: string) => boolean = () => false,
 ): Set<string> {
   return new Set(
-    keys.filter(k => seriesSpansRows(rows, k, xKey, chartCadence)),
+    keys.filter(k => seriesSpansRows(rows, k, xKey, chartCadence, isJoined(k))),
   );
 }
