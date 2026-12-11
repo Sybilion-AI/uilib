@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { StackedAreaChart } from '#uilib/components/ui/StackedAreaChart';
 import {
+  COST_KNOWN_KEY,
   MARGIN_KEY,
   chartBottom,
   chartTop,
@@ -52,7 +53,8 @@ const ROWS = [
 ];
 
 describe('stackRows', () => {
-  it('zero-fills missing layers and adds the margin share of the total', () => {
+  // ENG-2505: a missing layer value is never stacked as 0.
+  it('leaves a row with a missing layer without a stack, and adds the margin share of a complete total', () => {
     const rows = stackRows(
       [
         { x: 'a', raw: 3, energy: null },
@@ -61,8 +63,8 @@ describe('stackRows', () => {
       KEYS,
       10,
     );
-    expect(rows[0]).toMatchObject({ raw: 3, energy: 0 });
-    expect(rows[0][MARGIN_KEY]).toBeCloseTo(0.3);
+    expect(rows[0]).toEqual({ x: 'a', [COST_KNOWN_KEY]: 0 });
+    expect(rows[1]).toMatchObject({ raw: 2, energy: 2 });
     expect(rows[1][MARGIN_KEY]).toBeCloseTo(0.4);
   });
 
@@ -128,9 +130,10 @@ describe('stackWeights', () => {
     });
   });
 
-  it('is all zeros when no row has a total', () => {
-    expect(stackWeights([{ raw: 0 }], KEYS)).toEqual({ raw: 0, energy: 0 });
-    expect(stackWeights([], KEYS)).toEqual({ raw: 0, energy: 0 });
+  it('is empty when no complete row has a total', () => {
+    expect(stackWeights([{ raw: 0, energy: 0 }], KEYS)).toEqual({});
+    expect(stackWeights([{ raw: 3 }], KEYS)).toEqual({});
+    expect(stackWeights([], KEYS)).toEqual({});
   });
 });
 
@@ -151,7 +154,26 @@ describe('compareZones', () => {
     ]);
   });
 
-  it('bridges gaps in the compare line and ends at its last value', () => {
+  // ENG-2505: the compare line is not drawn across a gap, so no range
+  // spans one.
+  it('never spans a gap in the compare line', () => {
+    const rows = stackRows(
+      [6, 6, null, 2, 2].map((paid, i) => ({
+        date: String.fromCharCode(97 + i),
+        raw: 4,
+        energy: 0,
+        paid,
+      })),
+      KEYS,
+      null,
+    );
+    expect(compareZones(rows, 'date', KEYS, 'paid')).toEqual([
+      { x1: 'a', x2: 'b', kind: 'above' },
+      { x1: 'd', x2: 'e', kind: 'below' },
+    ]);
+  });
+
+  it('leaves out a compare value alone between two gaps', () => {
     const rows = stackRows(
       [
         { date: 'a', raw: 1, energy: 0, paid: 5 },
@@ -162,28 +184,7 @@ describe('compareZones', () => {
       KEYS,
       null,
     );
-    expect(compareZones(rows, 'date', KEYS, 'paid')).toEqual([
-      { x1: 'a', x2: 'c', kind: 'above' },
-    ]);
-  });
-
-  it('places a crossing inside a gap at the bridged value', () => {
-    // paid runs 6 → 2 over a stack of 4: the bridged b is 4.67 (above),
-    // c is 3.33 (below).
-    const rows = stackRows(
-      ['a', 'b', 'c', 'd'].map((date, i) => ({
-        date,
-        raw: 4,
-        energy: 0,
-        paid: i === 0 ? 6 : i === 3 ? 2 : null,
-      })),
-      KEYS,
-      null,
-    );
-    expect(compareZones(rows, 'date', KEYS, 'paid')).toEqual([
-      { x1: 'a', x2: 'c', kind: 'above' },
-      { x1: 'c', x2: 'd', kind: 'below' },
-    ]);
+    expect(compareZones(rows, 'date', KEYS, 'paid')).toEqual([]);
   });
 
   it('ends and starts ranges on a row where the line touches the stack', () => {
@@ -668,13 +669,13 @@ describe('StackedAreaChart overlay marks', () => {
     expect(dots[0]).toHaveAttribute('r', '3');
   });
 
-  it('draws no dot for a single value unless asked', () => {
+  it('draws no dot for a single value when turned off', () => {
     const { container } = render(
       <StackedAreaChart
         data={ONE_PAID}
         xKey="date"
         layers={LAYERS}
-        overlays={[{ key: 'paid' }]}
+        overlays={[{ key: 'paid', dotLonePoints: false }]}
       />,
     );
     expect(
@@ -682,7 +683,23 @@ describe('StackedAreaChart overlay marks', () => {
     ).toBe(0);
   });
 
-  it('draws no dots on an overlay with more than one value', () => {
+  it('draws no dots where the overlay values join into a line', () => {
+    const { container } = render(
+      <StackedAreaChart
+        data={ROWS}
+        xKey="date"
+        layers={LAYERS}
+        overlays={[{ key: 'paid', dotLonePoints: true }]}
+      />,
+    );
+    expect(
+      container.querySelectorAll('.recharts-line-dots circle').length,
+    ).toBe(0);
+  });
+
+  // ENG-2505: the overlay is not drawn across a gap, so every value with
+  // gaps on both sides is alone and gets a dot.
+  it('dots each overlay value that has gaps on both sides', () => {
     const { container } = render(
       <StackedAreaChart
         data={ROWS.map((row, i) => ({ ...row, paid: i % 2 ? null : 4 }))}
@@ -693,6 +710,6 @@ describe('StackedAreaChart overlay marks', () => {
     );
     expect(
       container.querySelectorAll('.recharts-line-dots circle').length,
-    ).toBe(0);
+    ).toBe(2);
   });
 });

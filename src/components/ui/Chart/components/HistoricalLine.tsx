@@ -23,7 +23,7 @@ export function HistoricalLine({
 }: HistoricalLineProps) {
   return (
     <Line
-      type="monotone"
+      type="linear"
       dataKey={dataKey}
       stroke={color}
       strokeWidth={1}
@@ -61,7 +61,7 @@ export function HistoricalLine({
       animationDuration={animationDuration}
       animationBegin={animationBegin}
       animationEasing="ease-out"
-      connectNulls
+      connectNulls={false}
     />
   );
 }

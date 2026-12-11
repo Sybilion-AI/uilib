@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
 
+import { lineCurve } from '#uilib/components/ui/Chart/lineCurve';
 import { DefaultZIndexes, Line } from 'recharts';
 
 import { ChartDataPoint } from './ChartAreaInteractive.types';
@@ -30,10 +31,7 @@ export type ForecastItemData = {
    * histories, a forecast joins one only when this names it.
    */
   continues?: string | number;
-  /**
-   * Draw this line across rows it has no value for. Without it the chart's
-   * `connectForecastNulls` decides.
-   */
+  /** @deprecated Ignored: a missing value is always a gap. To be removed. */
   connectNulls?: boolean;
   /**
    * This line's style, over the chart's `forecastLineStyle`. `dotted` is for
@@ -93,8 +91,6 @@ export type HistoryLine = {
   dataKey: string;
   name: string;
   color: string;
-  /** The line's own `connectNulls`, when it sets one. */
-  connectNulls?: boolean;
 };
 
 /** Default colour of the history at `index`: the forecast palette from its far end. */
@@ -111,7 +107,6 @@ export function resolveHistoryLines(
     dataKey: historySeriesKey(h.id),
     name: h.name || String(h.id),
     color: h.color ?? getHistoryColor(index),
-    connectNulls: h.connectNulls,
   }));
 }
 
@@ -139,11 +134,11 @@ export const ChartLines = memo(
     forecastLineStyle = 'dashed',
     disableAnimation = false,
     disableHistoricalAnimation = false,
-    connectHistoryNulls = false,
-    connectForecastNulls = false,
     historyOnTop = false,
     showEndDots = true,
-    dotLonePoints = false,
+    dotLonePoints = true,
+    smooth = false,
+    spanningKeys,
   }: {
     chartData: ChartDataPoint[];
     forecastData?: ForecastItemData[];
@@ -157,10 +152,6 @@ export const ChartLines = memo(
     forecastLineStyle?: ForecastLineStyle;
     disableAnimation?: boolean;
     disableHistoricalAnimation?: boolean;
-    /** Draw each history line across months it has no value for. */
-    connectHistoryNulls?: boolean;
-    /** Draw each forecast line across months it has no value for. */
-    connectForecastNulls?: boolean;
     /**
      * Draw the history lines after the forecast lines, over them (for many
      * faint forecasts that would otherwise cover the history).
@@ -168,8 +159,15 @@ export const ChartLines = memo(
     historyOnTop?: boolean;
     /** Mark each line's last point with a dot (default: on). */
     showEndDots?: boolean;
-    /** Dot a point a gapped line leaves alone (default: off). */
+    /** Dot a value with no value on either side (default: on). */
     dotLonePoints?: boolean;
+    /** Draw the lines as curves (default: straight between points). */
+    smooth?: boolean;
+    /**
+     * Lines drawn across rows with no value: ones that come less often than
+     * the rows and miss none of their own periods (see `chartCadence`).
+     */
+    spanningKeys?: ReadonlySet<string>;
   }) => {
     const dotStroke = isDarkTheme ? '#000000' : '#FFFFFF';
 
@@ -235,30 +233,14 @@ export const ChartLines = memo(
       return indices;
     }, [chartData, forecastData]);
 
-    // How many values each line has, for `dotLonePoints` on a line drawn
-    // across gaps: such a line leaves a point alone only when it is its only
-    // value.
-    const valueCounts = useMemo(() => {
-      if (!dotLonePoints) return undefined;
-      const counts: Record<string, number> = {};
-      for (const row of chartData) {
-        for (const [key, value] of Object.entries(row)) {
-          if (typeof value === 'number') counts[key] = (counts[key] ?? 0) + 1;
-        }
-      }
-      return counts;
-    }, [chartData, dotLonePoints]);
-
     // A dot on the line's last point (with `showEndDots`), and (with
-    // `dotLonePoints`) on any point the line leaves alone, which would
-    // otherwise not show: no value in the rows on either side, or, for a line
-    // drawn across gaps, no other value at all.
+    // `dotLonePoints`) on a value with no value in the rows on either side,
+    // which a line broken at its gaps would otherwise not show.
     const renderDot = (
       props: any,
       lastIndex: number,
       dataKey: string,
       color: string,
-      connected: boolean,
       endDot: boolean = showEndDots,
     ) => {
       const i = props.index;
@@ -273,10 +255,9 @@ export const ChartLines = memo(
       const isEnd = endDot && lastIndex >= 0 && i === lastIndex;
       const isAlone =
         dotLonePoints &&
-        (connected
-          ? valueCounts?.[dataKey] === 1
-          : chartData[i - 1]?.[dataKey] == null &&
-            chartData[i + 1]?.[dataKey] == null);
+        !spanningKeys?.has(dataKey) &&
+        chartData[i - 1]?.[dataKey] == null &&
+        chartData[i + 1]?.[dataKey] == null;
       if (isEnd || isAlone) {
         return (
           <circle
@@ -303,45 +284,46 @@ export const ChartLines = memo(
     // hiding, showing and added forecasts, and leaves the tooltip's order.
     const historyZIndex = historyOnTop ? DefaultZIndexes.line + 1 : undefined;
 
-    const historyElements = historyLines.map(
-      ({ dataKey, name, color, connectNulls }) => {
-        const connected = connectNulls ?? connectHistoryNulls;
-        return (
-          <Line
-            key={dataKey}
-            zIndex={historyZIndex}
-            type="monotone"
-            dataKey={dataKey}
-            stroke={color}
-            strokeWidth={1}
-            // A line with no dot to draw skips the per-point call.
-            dot={
-              showEndDots || dotLonePoints
-                ? props =>
-                    renderDot(
-                      props,
-                      lastHistoryIndices[dataKey] ?? -1,
-                      dataKey,
-                      color,
-                      connected,
-                    )
-                : false
-            }
-            activeDot={{ ...activeDotHistorical, fill: color }}
-            name={name}
-            legendType={showLegend === false ? 'none' : undefined}
-            strokeDasharray="0"
-            connectNulls={connected}
-            hide={hiddenSeries?.has(dataKey)}
-            isAnimationActive={historicalAnimationActive}
-            animationDuration={animationDuration}
-            animateNewValues={valueAnimationEnabled}
-            animationBegin={0}
-            animationEasing="ease-out"
-          />
-        );
-      },
-    );
+    // Straight between points unless `smooth`: a curve can bulge past both
+    // points and show values nobody gave. A missing value is a gap, unless
+    // the line comes less often than the rows and misses none of its periods.
+    const curve = lineCurve(smooth);
+
+    const historyElements = historyLines.map(({ dataKey, name, color }) => {
+      return (
+        <Line
+          key={dataKey}
+          zIndex={historyZIndex}
+          type={curve}
+          dataKey={dataKey}
+          stroke={color}
+          strokeWidth={1}
+          // A line with no dot to draw skips the per-point call.
+          dot={
+            showEndDots || dotLonePoints
+              ? props =>
+                  renderDot(
+                    props,
+                    lastHistoryIndices[dataKey] ?? -1,
+                    dataKey,
+                    color,
+                  )
+              : false
+          }
+          activeDot={{ ...activeDotHistorical, fill: color }}
+          name={name}
+          legendType={showLegend === false ? 'none' : undefined}
+          strokeDasharray="0"
+          connectNulls={spanningKeys?.has(dataKey) ?? false}
+          hide={hiddenSeries?.has(dataKey)}
+          isAnimationActive={historicalAnimationActive}
+          animationDuration={animationDuration}
+          animateNewValues={valueAnimationEnabled}
+          animationBegin={0}
+          animationEasing="ease-out"
+        />
+      );
+    });
 
     const forecastElements = forecastData?.map(
       (data: ForecastItemData, index: number) => {
@@ -351,14 +333,13 @@ export const ChartLines = memo(
           color = FORECAST_LINE_COLORS[index % FORECAST_LINE_COLORS.length],
         } = data;
         const dataKey = `forecast_${id}`;
-        const connected = data.connectNulls ?? connectForecastNulls;
         const endDot = data.endDot ?? showEndDots;
         const lineStyle = data.lineStyle ?? forecastLineStyle;
 
         return (
           <Line
             key={`forecast-${id}`}
-            type="monotone"
+            type={curve}
             dataKey={dataKey}
             stroke={color}
             strokeWidth={1}
@@ -372,7 +353,6 @@ export const ChartLines = memo(
                       lastForecastIndices[id] ?? -1,
                       dataKey,
                       color,
-                      connected,
                       endDot,
                     )
                 : false
@@ -380,7 +360,7 @@ export const ChartLines = memo(
             activeDot={activeDotForecast(color)}
             name={`${name || `${id}`}`}
             legendType={showLegend === false ? 'none' : undefined}
-            connectNulls={connected}
+            connectNulls={spanningKeys?.has(dataKey) ?? false}
             hide={hiddenSeries?.has(dataKey)}
             isAnimationActive={forecastAnimationActive}
             animationDuration={animationDuration}

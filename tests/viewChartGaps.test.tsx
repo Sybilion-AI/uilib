@@ -189,43 +189,15 @@ describe('BaseChartWrapper lines with gaps', () => {
     const { container } = lineChart({
       chartData: ROWS,
       historyData: [{ id: 'a', name: 'A', color: '#000' }],
-      connectHistoryNulls: false,
       dotLonePoints: true,
     });
     // Jan (gap after) and Mar (gaps on both sides); May and Jun join.
     expect(container.querySelectorAll('circle[r="3"]').length).toBe(2);
   });
-
-  it('lets a line bridge its gaps on its own', () => {
-    const { container } = lineChart({
-      chartData: ROWS,
-      historyData: [{ id: 'a', name: 'A', color: '#000', connectNulls: true }],
-      connectHistoryNulls: false,
-      dotLonePoints: true,
-    });
-    expect(container.querySelectorAll('circle[r="3"]').length).toBe(0);
-  });
-
-  it('dots the only value of a line drawn across gaps, when asked', () => {
-    const { container } = lineChart({
-      chartData: [
-        { date: '2024-01-01', historical_a: 1 },
-        { date: '2024-02-01', historical_a: 2 },
-        { date: '2024-03-01', forecast_1: 3 },
-      ],
-      historyData: [{ id: 'a', name: 'A', color: '#000' }],
-      forecastData: [{ id: 1, name: 'F', color: '#111' }],
-      connectHistoryNulls: true,
-      connectForecastNulls: true,
-      dotLonePoints: true,
-    });
-    // The forecast's one point; the history line draws as a line.
-    expect(container.querySelectorAll('circle[r="3"]').length).toBe(1);
-  });
 });
 
 describe('BaseChartWrapper lone points by default', () => {
-  it('draws no dots it was not asked for', () => {
+  it('dots the values a gap leaves alone, so none is hidden', () => {
     const { container } = lineChart({
       chartData: [
         { date: '2024-01-01', historical_a: 1 },
@@ -233,6 +205,19 @@ describe('BaseChartWrapper lone points by default', () => {
         { date: '2024-03-01', historical_a: 3 },
       ],
       historyData: [{ id: 'a', name: 'A', color: '#000' }],
+    });
+    expect(container.querySelectorAll('circle[r="3"]').length).toBe(2);
+  });
+
+  it('draws no such dots when turned off', () => {
+    const { container } = lineChart({
+      chartData: [
+        { date: '2024-01-01', historical_a: 1 },
+        { date: '2024-02-01' },
+        { date: '2024-03-01', historical_a: 3 },
+      ],
+      historyData: [{ id: 'a', name: 'A', color: '#000' }],
+      dotLonePoints: false,
     });
     expect(container.querySelectorAll('circle[r="3"]').length).toBe(0);
   });

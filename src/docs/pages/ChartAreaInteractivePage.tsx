@@ -17,6 +17,7 @@ import { useTheme } from '#uilib/contexts/theme-context';
 import type { ForecastData } from '#uilib/types/forecast-data';
 
 import { AppPageHeader } from '../components/AppPageHeader/AppPageHeader';
+import { ChartGapsDemo } from '../components/ChartGapsDemo/ChartGapsDemo';
 import { DocsGuidance } from '../components/DocsGuidance/DocsGuidance';
 import { DocsHeaderActions } from '../docsHeaderActions';
 
@@ -350,6 +351,17 @@ export default function ChartAreaInteractivePage() {
           <code>from</code> and <code>to</code> are one date is a dashed line.
         </p>
         <ShadedRangesDemo isDarkTheme={isDarkMode} />
+      </PageContentSection>
+      <PageContentSection>
+        <h3 style={{ marginBottom: '1rem' }}>Missing data and smooth lines</h3>
+        <p>
+          A row with no value is always a gap, and so is a period with no row:
+          the chart reads how often the rows come (daily, business days, weekly,
+          monthly, quarterly, yearly) from their dates. A value alone between
+          two gaps is a dot. Lines are straight; <code>smooth</code> curves
+          them.
+        </p>
+        <ChartGapsDemo isDarkTheme={isDarkMode} />
       </PageContentSection>
     </>
   );

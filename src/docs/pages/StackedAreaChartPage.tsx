@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Label } from '#uilib/components/ui/Label';
 import { NumberControl } from '#uilib/components/ui/NumberControl';
 import { PageContentSection, SectionHeader } from '#uilib/components/ui/Page';
 import type {
@@ -9,6 +10,7 @@ import type {
 } from '#uilib/components/ui/StackedAreaChart';
 import { StackedAreaChart } from '#uilib/components/ui/StackedAreaChart';
 import StackedAreaChartGuidance from '#uilib/components/ui/StackedAreaChart/AGENT.md';
+import { Switch } from '#uilib/components/ui/Switch';
 
 import { AppPageHeader } from '../components/AppPageHeader/AppPageHeader';
 import { DocsGuidance } from '../components/DocsGuidance/DocsGuidance';
@@ -27,15 +29,19 @@ const COST_ROWS: StackedAreaChartDatum[] = Array.from(
       energy: Number((0.6 + 0.15 * Math.cos(i / 3)).toFixed(2)),
       labour: Number((0.45 + i * 0.004).toFixed(2)),
       freight: Number((0.2 + 0.05 * wave).toFixed(2)),
-      // A price every third month and in the last one, so the line and its
-      // shading run the full width.
+      // A price every third month: quarterly and missing no quarter, so the
+      // line is drawn across the months between.
       paid:
-        i % 3 === 0 || i === 35
-          ? Number((3.3 + 0.35 * Math.sin(i / 5)).toFixed(2))
-          : null,
+        i % 3 === 0 ? Number((3.3 + 0.35 * Math.sin(i / 5)).toFixed(2)) : null,
     };
   },
 );
+
+// The last year with Apr 2025 missing (no row) and no energy cost in
+// Sep 2025: the stack breaks at both, never stacking a missing value as 0.
+const GAP_ROWS: StackedAreaChartDatum[] = COST_ROWS.slice(24)
+  .filter(row => row.date !== '2025-04-01')
+  .map(row => (row.date === '2025-09-01' ? { ...row, energy: null } : row));
 
 const COST_LAYERS: StackedAreaChartLayer[] = [
   { key: 'raw', label: 'Raw material' },
@@ -91,6 +97,7 @@ const formatMonth = (value: string | number) =>
 
 export default function StackedAreaChartPage() {
   const [marginPct, setMarginPct] = useState(8);
+  const [smooth, setSmooth] = useState(false);
 
   return (
     <>
@@ -138,7 +145,7 @@ export default function StackedAreaChartPage() {
       <PageContentSection>
         <SectionHeader
           title="A lone price"
-          description="A market line, and a single price paid shown as a dot with dotLonePoints (a line with one value draws nothing)."
+          description="A market line, and a single price paid: a value with no value on either side draws no line, so it is shown as a dot."
           withMargin
         />
         <StackedAreaChart
@@ -146,6 +153,38 @@ export default function StackedAreaChartPage() {
           xKey="date"
           layers={COST_LAYERS}
           overlays={ONE_PAID_OVERLAYS}
+          valueFormatter={formatPrice}
+          tooltipLabelFormatter={formatMonth}
+          height={260}
+        />
+      </PageContentSection>
+      <PageContentSection>
+        <SectionHeader
+          title="Missing data and smooth areas"
+          description="Apr 2025 has no row and Sep 2025 has no energy cost: the stack breaks at both. Areas are straight; smooth curves them."
+          withMargin
+        />
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <Switch
+            id="stacked-smooth"
+            checked={smooth}
+            onCheckedChange={setSmooth}
+          />
+          <Label htmlFor="stacked-smooth">smooth</Label>
+        </div>
+        <StackedAreaChart
+          data={GAP_ROWS}
+          xKey="date"
+          layers={COST_LAYERS}
+          overlays={PAID}
+          smooth={smooth}
           valueFormatter={formatPrice}
           tooltipLabelFormatter={formatMonth}
           height={260}

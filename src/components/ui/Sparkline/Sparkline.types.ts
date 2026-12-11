@@ -10,6 +10,8 @@ export interface SparklineProps extends HTMLAttributes<HTMLDivElement> {
   showValue?: boolean;
   showEndDot?: boolean;
   valueFormatter?: (value: number) => string;
+  /** Draw the line as a curve (default: straight between points). */
+  smooth?: boolean;
 }
 
 export interface SparklineChartData {

@@ -1,6 +1,7 @@
 import cn from 'classnames';
 import { forwardRef } from 'react';
 
+import { lineCurve } from '#uilib/components/ui/Chart/lineCurve';
 import { Line, LineChart } from 'recharts';
 
 import { getStrokeColor, transformDataForChart } from './Sparkline.helpers';
@@ -20,6 +21,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       showValue = false,
       showEndDot = false,
       valueFormatter = value => value.toString(),
+      smooth = false,
       ...props
     },
     ref,
@@ -55,7 +57,7 @@ const Sparkline = forwardRef<HTMLDivElement, SparklineProps>(
       <div ref={ref} className={cn(S.sparklineContainer, className)} {...props}>
         <LineChart width={width} height={height} data={chartData}>
           <Line
-            type="monotone"
+            type={lineCurve(smooth)}
             dataKey="value"
             stroke={finalStrokeColor}
             strokeWidth={strokeWidth}

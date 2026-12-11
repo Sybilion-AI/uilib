@@ -123,7 +123,6 @@ export function ThresholdsOverlay({
         opacity: 0.15,
         color: quantileBandColor,
         name: formatQuantileRangeLabel(lowerQuantile, upperQuantile),
-        type: 'monotone',
       };
     },
     [quantileBandColor, availableQuantiles],

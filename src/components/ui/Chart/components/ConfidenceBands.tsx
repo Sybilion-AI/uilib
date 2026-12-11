@@ -20,20 +20,20 @@ export function ConfidenceBands({
     <>
       {/* Lower boundary (invisible baseline) */}
       <Area
-        type="monotone"
+        type="linear"
         dataKey="lower_boundary"
         stroke="transparent"
         fill="transparent"
         isAnimationActive={animate}
         animationDuration={ANIMATION_DURATION}
         animationBegin={ANIMATION_BEGIN}
-        connectNulls
+        connectNulls={false}
         hide={hidden}
       />
 
       {/* Upper boundary (creates fill between) */}
       <Area
-        type="monotone"
+        type="linear"
         dataKey="upper_boundary"
         stroke="transparent"
         fill={color}
@@ -41,7 +41,7 @@ export function ConfidenceBands({
         isAnimationActive={animate}
         animationDuration={ANIMATION_DURATION}
         animationBegin={ANIMATION_BEGIN}
-        connectNulls
+        connectNulls={false}
         hide={hidden}
       />
     </>

@@ -86,7 +86,6 @@ const DEMO_QUANTILE_BANDS: QuantileBandConfig[] = [
     quantiles: ['0.1', '0.9'],
     opacity: 0.35,
     name: 'P10–P90',
-    type: 'monotone',
     strokeWidth: 0,
   },
   {
@@ -94,7 +93,6 @@ const DEMO_QUANTILE_BANDS: QuantileBandConfig[] = [
     quantiles: ['0.25', '0.75'],
     opacity: 0.45,
     name: 'P25–P75',
-    type: 'monotone',
     strokeWidth: 0,
   },
 ];

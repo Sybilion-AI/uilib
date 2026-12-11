@@ -77,6 +77,8 @@ export type BacktestChartProps = {
   height?: number;
   /** Draw the lines at once, with no animation. */
   disableAnimation?: boolean;
+  /** Draw the lines as curves (default: straight between months). */
+  smooth?: boolean;
   isDarkTheme?: boolean;
   renderId?: string;
   className?: string;
@@ -109,6 +111,7 @@ export function BacktestChart({
   formatDate,
   height = 300,
   disableAnimation = false,
+  smooth = false,
   isDarkTheme = false,
   renderId = 'backtest',
   className,
@@ -273,14 +276,16 @@ export function BacktestChart({
         showTooltip={false}
         showLegend={false}
         showEndDots={false}
-        connectHistoryNulls
-        connectForecastNulls
+        // A month with no actual, or a forecast month with no value, is a
+        // gap (always, in every chart). A value with gaps on both sides draws no line: it gets a dot.
+        dotLonePoints
         renderId={renderId}
         hasCombinedData={chartData.length > 0}
         loading={false}
         isDarkTheme={isDarkTheme}
         height={height}
         disableAnimation={disableAnimation}
+        smooth={smooth}
         formatNumber={formatNumber}
         formatDate={formatDate}
         margin={

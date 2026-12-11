@@ -4,9 +4,11 @@ import type {
   DeepPartial,
   LineData,
   UTCTimestamp,
+  WhitespaceData,
 } from 'lightweight-charts';
 import { ColorType } from 'lightweight-charts';
 
+import { fillMissingPeriods, seriesSpansRows } from '../chartCadence';
 import { applyQuantileBandConeToChartData } from '../quantileBandConeChartData';
 import { chartDateToUtcTimestamp } from './chartTime';
 import type { QuantileBandCustomData } from './quantileBandCustomSeries';
@@ -60,46 +62,83 @@ export function buildLightweightChartOptions(args: {
   };
 }
 
-export function buildHistoricalLineData(
-  rows: ChartDataPoint[],
-): LineData<UTCTimestamp>[] {
-  const out: LineData<UTCTimestamp>[] = [];
-  for (const row of rows) {
-    const v = row.historical;
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    out.push({
-      time: chartDateToUtcTimestamp(row.date),
-      value: v,
-    });
+/**
+ * A line's points. A row with no value, or a period missing between two rows
+ * (see `chartCadence`), is whitespace: a gap in the line. A line that comes
+ * less often than the rows and misses none of its own periods has no
+ * whitespace, so it is drawn across them.
+ */
+export type LinePoint = LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>;
+
+/**
+ * `points` sorted, each time once (a value kept over whitespace) and only
+ * finite times: lightweight-charts refuses anything else.
+ */
+function distinctTimes<P extends { time: UTCTimestamp }>(points: P[]): P[] {
+  const sorted = points
+    .filter(p => Number.isFinite(Number(p.time)))
+    .sort((a, b) => Number(a.time) - Number(b.time));
+  const out: P[] = [];
+  for (const p of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.time === p.time) {
+      if (Object.keys(last).length === 1) out[out.length - 1] = p;
+      continue;
+    }
+    out.push(p);
   }
-  out.sort((a, b) => Number(a.time) - Number(b.time));
   return out;
+}
+
+/** The rows with every missing period added, and whether `key` spans rows. */
+function filledFor(rows: ChartDataPoint[], key: string) {
+  const { rows: filled, cadence } = fillMissingPeriods(rows, 'date');
+  return {
+    filled,
+    spans: seriesSpansRows(
+      filled,
+      key,
+      'date',
+      cadence,
+      key.startsWith('forecast_'),
+    ),
+  };
+}
+
+function buildLineData(rows: ChartDataPoint[], key: string): LinePoint[] {
+  const { filled, spans } = filledFor(rows, key);
+  const out: LinePoint[] = [];
+  for (const row of filled) {
+    const time = chartDateToUtcTimestamp(row.date);
+    const v = row[key];
+    if (typeof v === 'number' && Number.isFinite(v))
+      out.push({ time, value: v });
+    else if (!spans) out.push({ time });
+  }
+  return distinctTimes(out);
+}
+
+export function buildHistoricalLineData(rows: ChartDataPoint[]): LinePoint[] {
+  return buildLineData(rows, 'historical');
 }
 
 export function buildForecastLineData(
   rows: ChartDataPoint[],
   forecastKey: string,
-): LineData<UTCTimestamp>[] {
-  const out: LineData<UTCTimestamp>[] = [];
-  for (const row of rows) {
-    const v = row[forecastKey];
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    out.push({
-      time: chartDateToUtcTimestamp(row.date),
-      value: v,
-    });
-  }
-  out.sort((a, b) => Number(a.time) - Number(b.time));
-  return out;
+): LinePoint[] {
+  return buildLineData(rows, forecastKey);
 }
 
 export function buildQuantileBandCustomData(
   rows: ChartDataPoint[],
   bandKey: string,
-): QuantileBandCustomData[] {
-  const coned = applyQuantileBandConeToChartData(rows, bandKey);
-  const out: QuantileBandCustomData[] = [];
-  for (const row of coned) {
+): Array<QuantileBandCustomData | WhitespaceData<UTCTimestamp>> {
+  const { filled, spans } = filledFor(
+    applyQuantileBandConeToChartData(rows, bandKey),
+    bandKey,
+  );
+  const out: Array<QuantileBandCustomData | WhitespaceData<UTCTimestamp>> = [];
+  for (const row of filled) {
     const v = row[bandKey];
     if (
       !Array.isArray(v) ||
@@ -109,6 +148,8 @@ export function buildQuantileBandCustomData(
       !Number.isFinite(v[0]) ||
       !Number.isFinite(v[1])
     ) {
+      // No range: whitespace, a gap in the band.
+      if (!spans) out.push({ time: chartDateToUtcTimestamp(row.date) });
       continue;
     }
     out.push({
@@ -117,8 +158,7 @@ export function buildQuantileBandCustomData(
       upper: v[1],
     });
   }
-  out.sort((a, b) => Number(a.time) - Number(b.time));
-  return out;
+  return distinctTimes(out);
 }
 
 export function findNearestChartRow(

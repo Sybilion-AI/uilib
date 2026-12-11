@@ -174,7 +174,6 @@ export function IntervalsOverlay({
         opacity: 0.15,
         color: quantileBandColor,
         name: quantileBandName,
-        type: 'monotone',
       };
     },
     [

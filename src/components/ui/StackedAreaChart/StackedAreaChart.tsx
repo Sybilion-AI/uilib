@@ -3,12 +3,17 @@ import { ReactNode, forwardRef, useMemo } from 'react';
 
 import ChartS from '#uilib/components/ui/Chart/Chart.styl';
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
+import {
+  fillMissingPeriods,
+  spanningKeys,
+} from '#uilib/components/ui/Chart/chartCadence';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
 // Straight from the components, not the Chart index, which also loads the
 // canvas chart (lightweight-charts) and its styles.
 import { ChartContainer } from '#uilib/components/ui/Chart/components/ChartContainer';
 import { ChartPlacedTooltip as ChartTooltip } from '#uilib/components/ui/Chart/components/ChartPlacedTooltip';
 import { useLegendState } from '#uilib/components/ui/Chart/hooks/useLegendState';
+import { lineCurve } from '#uilib/components/ui/Chart/lineCurve';
 import {
   Area,
   Bar,
@@ -22,7 +27,9 @@ import {
 } from 'recharts';
 
 import {
+  COST_KNOWN_KEY,
   MARGIN_KEY,
+  bridgeKey,
   chartBottom,
   chartTop,
   compareRowZones,
@@ -72,6 +79,8 @@ const layerColor = (layer: StackedAreaChartLayer, index: number) =>
 const overlayColor = (overlay: StackedAreaChartOverlay) =>
   overlay.color ?? DEFAULT_OVERLAY_COLOR;
 const LONE_DOT_RADIUS = 3;
+const isNumber = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
 
 function LegendEntry({
   swatch,
@@ -111,7 +120,7 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
   (
     {
       className,
-      data,
+      data: dataProp,
       xKey,
       layers,
       overlays = NO_OVERLAYS,
@@ -132,10 +141,24 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
       xAxisLabel,
       yAxisLabel,
       height,
+      smooth = false,
       ...props
     },
     ref,
   ) => {
+    // A period missing between two dated rows gets an empty row: the stack
+    // and every line break there. An overlay that comes less often than the
+    // rows and misses none of its own periods is drawn across them.
+    const overlayKeysJoined = joinKeys(overlays.map(o => o.key));
+    const { rows: data, cadence } = useMemo(
+      () => fillMissingPeriods(dataProp, xKey),
+      [dataProp, xKey],
+    );
+    const spanning = useMemo(
+      () => spanningKeys(data, splitKeys(overlayKeysJoined), xKey, cadence),
+      [data, overlayKeysJoined, xKey, cadence],
+    );
+    const curve = lineCurve(smooth);
     const legend = useLegendState();
     const hidden: ReadonlySet<string> = hiddenKeys ?? legend.hiddenSeries;
     // With hiddenKeys and no onToggleKey nothing can change visibility, so
@@ -178,26 +201,26 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
       () => (showWeights ? stackWeights(data, visibleKeys) : undefined),
       [showWeights, data, visibleKeys],
     );
-    const asBars = rows.length < barsBelow;
-    // How many values each overlay has: a bridged line with one value draws
-    // nothing, so `dotLonePoints` dots it.
-    const overlayValueCounts = useMemo(() => {
-      const counts: Record<string, number> = {};
-      for (const overlay of overlays) {
-        counts[overlay.key] = data.filter(row => {
-          const value = row[overlay.key];
-          return typeof value === 'number' && Number.isFinite(value);
-        }).length;
-      }
-      return counts;
-    }, [data, overlays]);
+    // Counted on the rows given: the empty rows added for missing periods
+    // do not turn bars into areas.
+    const asBars = dataProp.length < barsBelow;
+    // The source rows by x, so the tooltip can list the layer values of a
+    // row whose stack is not drawn (stackRows leaves them out there).
+    const sourceByX = useMemo(
+      () => new Map(data.map(row => [String(row[xKey]), row])),
+      [data, xKey],
+    );
     const compareKey = overlays.find(o => o.compare)?.key;
     const zonesOn = compareKey != null && !hidden.has(compareKey);
     const zones = useMemo(() => {
       if (!zonesOn || compareKey == null) return [];
       const find = asBars ? compareRowZones : compareZones;
-      return find(rows, xKey, visibleKeys, compareKey);
-    }, [zonesOn, compareKey, asBars, rows, xKey, visibleKeys]);
+      // A compare line drawn across rows is compared as drawn.
+      const drawn = spanning.has(compareKey)
+        ? bridgeKey(rows, compareKey)
+        : rows;
+      return find(drawn, xKey, visibleKeys, compareKey);
+    }, [zonesOn, compareKey, asBars, rows, xKey, visibleKeys, spanning]);
     const zoneKinds = (['above', 'below'] as const).filter(kind =>
       zones.some(zone => zone.kind === kind),
     );
@@ -235,6 +258,31 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
       });
       return out;
     }, [layers, overlays, marginLabel, marginColor]);
+
+    // A row with a stack but none on either side draws no area (an area
+    // needs two rows): each layer gets a dot at its top there instead, as a
+    // line's lone point does.
+    const hasStack = (i: number) => rows[i]?.[COST_KNOWN_KEY] === 1;
+    const loneStackDot =
+      (key: string, color: string) =>
+      (props: { cx?: number; cy?: number; index?: number }) =>
+        typeof props.index === 'number' &&
+        hasStack(props.index) &&
+        !hasStack(props.index - 1) &&
+        !hasStack(props.index + 1) &&
+        props.cx != null &&
+        props.cy != null ? (
+          <circle
+            key={`lone-${key}-${props.index}`}
+            className={S.loneDot}
+            cx={props.cx}
+            cy={props.cy}
+            r={LONE_DOT_RADIUS}
+            fill={color}
+          />
+        ) : (
+          <g key={`lone-${key}-${props.index}`} />
+        );
 
     const stackProps = {
       stackId: STACK_ID,
@@ -296,6 +344,8 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
                     active={tooltip.active}
                     payload={tooltip.payload as ReadonlyArray<TooltipRow>}
                     label={tooltip.label}
+                    source={sourceByX.get(String(tooltip.label))}
+                    layerKeys={visibleKeys}
                     config={config}
                     valueFormatter={tooltipValueFormatter}
                     labelFormatter={tooltipLabelFormatter}
@@ -329,12 +379,13 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
               ) : (
                 <Area
                   key={layer.key}
-                  type="monotone"
+                  type={curve}
                   dataKey={layer.key}
                   name={layer.key}
                   fill={layerColor(layer, index)}
                   fillOpacity={1}
                   hide={hidden.has(layer.key)}
+                  dot={loneStackDot(layer.key, layerColor(layer, index))}
                   {...stackProps}
                 />
               ),
@@ -353,25 +404,27 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
               ) : (
                 <Area
                   key={MARGIN_KEY}
-                  type="monotone"
+                  type={curve}
                   dataKey={MARGIN_KEY}
                   name={MARGIN_KEY}
                   fill={marginColor}
                   fillOpacity={1}
                   hide={!marginOn}
+                  dot={loneStackDot(MARGIN_KEY, marginColor)}
                   {...stackProps}
                 />
               ))}
             {overlays.map(overlay => {
               const color = overlayColor(overlay);
-              const lone =
-                !asBars &&
-                overlay.dotLonePoints &&
-                overlayValueCounts[overlay.key] === 1;
+              const spans = spanning.has(overlay.key);
+              const lone = !asBars && !spans && (overlay.dotLonePoints ?? true);
+              // A value with no value in the rows on either side draws no
+              // line at all: it gets a dot.
+              const hasValue = (i: number) => isNumber(rows[i]?.[overlay.key]);
               return (
                 <Line
                   key={overlay.key}
-                  type="linear"
+                  type={curve}
                   dataKey={overlay.key}
                   name={overlay.key}
                   stroke={color}
@@ -386,8 +439,10 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
                             index?: number;
                             value?: unknown;
                           }) =>
-                            typeof props.value === 'number' &&
-                            Number.isFinite(props.value) &&
+                            isNumber(props.value) &&
+                            typeof props.index === 'number' &&
+                            !hasValue(props.index - 1) &&
+                            !hasValue(props.index + 1) &&
                             props.cx != null &&
                             props.cy != null ? (
                               <circle
@@ -404,7 +459,9 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
                         : false
                   }
                   activeDot={false}
-                  connectNulls
+                  // A row with no value is a gap, unless the line comes less
+                  // often than the rows and misses none of its own periods.
+                  connectNulls={spans}
                   isAnimationActive={false}
                   hide={hidden.has(overlay.key)}
                 />
@@ -426,8 +483,8 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
                 }
                 label={layer.label ?? layer.key}
                 extra={
-                  weights && !hidden.has(layer.key)
-                    ? `${weights[layer.key] ?? 0}%`
+                  weights?.[layer.key] != null && !hidden.has(layer.key)
+                    ? `${weights[layer.key]}%`
                     : undefined
                 }
                 dimmed={hidden.has(layer.key)}

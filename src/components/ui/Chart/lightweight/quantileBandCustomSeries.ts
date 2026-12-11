@@ -26,35 +26,18 @@ export type QuantileBandStyle = {
 
 type MediaXY = { x: number; y: number };
 
-/** Catmull–Rom segment chain → cubic Béziers (matches curved line feel). */
-function appendCatmullRomBezierChain(
+/**
+ * Straight segments through the points, like the chart's lines: a curve
+ * would show values between months that nobody gave.
+ */
+function appendPolyline(
   ctx: CanvasRenderingContext2D,
   pts: MediaXY[],
   startWithMoveTo: boolean,
 ): void {
   if (pts.length < 2) return;
-
-  if (pts.length === 2) {
-    if (startWithMoveTo) ctx.moveTo(pts[0].x, pts[0].y);
-    ctx.lineTo(pts[1].x, pts[1].y);
-    return;
-  }
-
-  if (startWithMoveTo) {
-    ctx.moveTo(pts[0].x, pts[0].y);
-  }
-
-  for (let i = 0; i < pts.length - 1; i += 1) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
-  }
+  if (startWithMoveTo) ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i].x, pts[i].y);
 }
 
 class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
@@ -80,23 +63,24 @@ class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
     }
 
     const style = this.getStyle();
-    const segments: Array<{ x: number; yU: number; yL: number }> = [];
+    // Runs of points with a range; whitespace or an off-scale point ends a
+    // run, so the band breaks there.
+    const runs: Array<Array<{ x: number; yU: number; yL: number }>> = [[]];
 
     for (const bar of pane.bars) {
       const d = bar.originalData;
-      if (this.isWhitespaceFn(d)) {
-        continue;
-      }
-      const p = d as QuantileBandCustomData;
-      const yU = priceConverter(p.upper);
-      const yL = priceConverter(p.lower);
+      const p = this.isWhitespaceFn(d) ? null : (d as QuantileBandCustomData);
+      const yU = p ? priceConverter(p.upper) : null;
+      const yL = p ? priceConverter(p.lower) : null;
       if (yU === null || yL === null) {
+        if (runs[runs.length - 1].length > 0) runs.push([]);
         continue;
       }
-      segments.push({ x: bar.x, yU, yL });
+      runs[runs.length - 1].push({ x: bar.x, yU, yL });
     }
 
-    if (segments.length < 2) {
+    const drawn = runs.filter(r => r.length >= 2);
+    if (drawn.length === 0) {
       return;
     }
 
@@ -106,17 +90,18 @@ class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
           ? style.strokeOpacity
           : undefined;
       const prevAlpha = context.globalAlpha;
-      const upper: MediaXY[] = segments.map(s => ({ x: s.x, y: s.yU }));
-      const lowerRev: MediaXY[] = segments
-        .map(s => ({ x: s.x, y: s.yL }))
-        .reverse();
-
       context.beginPath();
-      appendCatmullRomBezierChain(context, upper, true);
-      const last = segments[segments.length - 1]!;
-      context.lineTo(last.x, last.yL);
-      appendCatmullRomBezierChain(context, lowerRev, false);
-      context.closePath();
+      for (const segments of drawn) {
+        const upper: MediaXY[] = segments.map(s => ({ x: s.x, y: s.yU }));
+        const lowerRev: MediaXY[] = segments
+          .map(s => ({ x: s.x, y: s.yL }))
+          .reverse();
+        appendPolyline(context, upper, true);
+        const last = segments[segments.length - 1]!;
+        context.lineTo(last.x, last.yL);
+        appendPolyline(context, lowerRev, false);
+        context.closePath();
+      }
       context.fillStyle = style.fill;
       context.fill();
 

@@ -6,7 +6,10 @@ export type StackedAreaChartDatum = Record<
 >;
 
 export interface StackedAreaChartLayer {
-  /** Data key of the layer in each datum. A value that is not a number stacks as 0. */
+  /**
+   * Data key of the layer in each datum. A value that is not a number is
+   * missing: the whole stack breaks at that row (never stacked as 0).
+   */
   key: string;
   /** Legend and tooltip label; falls back to the key. */
   label?: ReactNode;
@@ -15,7 +18,7 @@ export interface StackedAreaChartLayer {
 }
 
 export interface StackedAreaChartOverlay {
-  /** Data key of the line in each datum. Gaps are bridged. */
+  /** Data key of the line in each datum. The line breaks at a missing value. */
   key: string;
   /** Legend and tooltip label; falls back to the key. */
   label?: ReactNode;
@@ -28,8 +31,8 @@ export interface StackedAreaChartOverlay {
    */
   compare?: boolean;
   /**
-   * Dot the line's only value. Gaps are bridged, so a line with a single
-   * value would otherwise draw nothing.
+   * Dot a value with no value in the rows on either side: the line is not
+   * drawn across gaps, so such a value would otherwise not show (default: on).
    */
   dotLonePoints?: boolean;
 }
@@ -56,7 +59,10 @@ export interface StackedAreaChartProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   'children'
 > {
-  /** Rows in x order. */
+  /**
+   * Rows in x order. With dates (`YYYY-MM-DD` or `YYYY-MM`) in `xKey`, a
+   * period missing between two rows, at the rows' own cadence, is a gap.
+   */
   data: StackedAreaChartDatum[];
   /** Data key holding the x value (a date string such as `2026-01-01`, or a label). */
   xKey: string;
@@ -108,4 +114,6 @@ export interface StackedAreaChartProps extends Omit<
   tooltipLabelFormatter?: (value: string | number) => string;
   /** Fixed chart height in px; defaults to a 16:9 responsive box. */
   height?: number;
+  /** Draw the areas and lines as curves (default: straight between rows). */
+  smooth?: boolean;
 }

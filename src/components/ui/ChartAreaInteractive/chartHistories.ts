@@ -23,10 +23,7 @@ export type HistoryItemData = {
    * colour to both.
    */
   color?: string;
-  /**
-   * Draw this line across rows it has no value for. Without it the chart's
-   * `connectHistoryNulls` decides.
-   */
+  /** @deprecated Ignored: a missing value is always a gap. To be removed. */
   connectNulls?: boolean;
 };
 

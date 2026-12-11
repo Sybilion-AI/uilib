@@ -399,7 +399,7 @@ export function LightweightForecastChart(props: LightweightForecastChartProps) {
       const api = chart.addSeries(LineSeries, {
         color,
         lineWidth: 1,
-        lineType: LineType.Curved,
+        lineType: LineType.Simple,
         lineStyle:
           forecastLineStyle === 'dashed' ? LineStyle.Dashed : LineStyle.Solid,
         lastValueVisible: false,
@@ -412,7 +412,7 @@ export function LightweightForecastChart(props: LightweightForecastChartProps) {
     const historical = chart.addSeries(LineSeries, {
       color: historicalLineColor,
       lineWidth: 1,
-      lineType: LineType.Curved,
+      lineType: LineType.Simple,
       lineStyle: LineStyle.Solid,
       lastValueVisible: false,
       priceLineVisible: false,

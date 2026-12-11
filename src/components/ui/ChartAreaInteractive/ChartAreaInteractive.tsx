@@ -2,6 +2,7 @@ import cn from 'classnames';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { ChartConfig } from '#uilib/components/ui/Chart/Chart';
+import { fillMissingPeriods } from '#uilib/components/ui/Chart/chartCadence';
 import {
   BaseChartWrapper,
   BaseChartWrapperProps,
@@ -53,7 +54,7 @@ export function ChartAreaInteractive({
   pinMonth,
   onPinMonthChange,
   onPreviewMonthChange,
-  chartData,
+  chartData: chartDataProp,
   forecastData,
   historyData,
   error,
@@ -93,6 +94,16 @@ export function ChartAreaInteractive({
   overlayElements: overlayElementsProp,
   ...restProps
 }: ChartAreaInteractiveProps) {
+  // Every missing period gets its empty row here, before the time range,
+  // the pin and the brush read the rows, so they count the same columns as
+  // the chart draws.
+  const chartData = useMemo(
+    () =>
+      restProps.xAxisType === 'number'
+        ? chartDataProp
+        : fillMissingPeriods(chartDataProp, 'date').rows,
+    [chartDataProp, restProps.xAxisType],
+  );
   const seriesHidden = hiddenSeries ?? new Set<string>();
   const hiddenSeriesRef = useRef(seriesHidden);
   const prevSelectedAnalysisIdRef = useRef<number | string | null | undefined>(

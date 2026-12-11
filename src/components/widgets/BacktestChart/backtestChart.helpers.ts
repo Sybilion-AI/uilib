@@ -68,8 +68,9 @@ function monthStart(index: number): string {
  * `YYYY-MM-01` (a month with no value has a row of its own, so the x axis
  * spaces months evenly): the actuals under `historical`, and for each origin
  * its forecast (from the origin's value through every forecast month) and its
- * baseline (the origin's value on the same months), each under its own key.
- * A date that is not `YYYY-MM…` is left out.
+ * baseline (the origin's value on every month from the origin to the landing,
+ * including a month the forecast has no value for: the baseline does), each
+ * under its own key. A date that is not `YYYY-MM…` is left out.
  */
 export function buildBacktestRows(
   actuals: BacktestPoint[],
@@ -105,6 +106,12 @@ export function buildBacktestRows(
       if (!r) continue;
       r[fKey] = p.value;
       r[bKey] = o.value;
+    }
+    const from = monthIndex(o.date);
+    const to = monthIndex(o.forecast[o.forecast.length - 1].date);
+    for (let m = from; m < to; m++) {
+      const r = row(monthStart(m));
+      if (r) r[bKey] = o.value;
     }
   });
   if (byMonth.size === 0) return [];

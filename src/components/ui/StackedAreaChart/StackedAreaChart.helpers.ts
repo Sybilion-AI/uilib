@@ -2,13 +2,19 @@ import type { StackedAreaChartDatum } from './StackedAreaChart.types';
 
 /** Data key of the margin layer. Prefixed so it cannot clash with a layer key. */
 export const MARGIN_KEY = '__margin';
-/** 1 when a row from {@link stackRows} has a value for any stacked layer, else 0. */
+/** 1 when a row from {@link stackRows} has a stack (every drawn layer has a value), else 0. */
 export const COST_KNOWN_KEY = '__costKnown';
 
 const num = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null;
 
-/** Sum of the layers on a row; a missing value counts as 0. */
+/** Whether every one of `keys` has a value on the row. */
+export const isCompleteRow = (
+  row: StackedAreaChartDatum,
+  keys: readonly string[],
+) => keys.every(key => num(row[key]) != null);
+
+/** Sum of the layers on a complete row (a missing value adds nothing). */
 export function layersTotal(
   row: StackedAreaChartDatum,
   layerKeys: readonly string[],
@@ -19,12 +25,14 @@ export function layersTotal(
 }
 
 /**
- * Rows ready to stack: every missing layer value becomes 0, and the margin
- * layer (`MARGIN_KEY`) is `pct` percent of the total of `totalKeys` (the
- * layers that are drawn; all layers by default). Without a positive `pct`
- * the margin key is 0, so the layer can stay mounted. `COST_KNOWN_KEY` says
- * whether any of `totalKeys` had a value, so a row with no cost at all is
- * not compared as a cost of 0.
+ * Rows ready to stack. A row where any of `totalKeys` (the layers that are
+ * drawn; all layers by default) has no value has no stack at all: every
+ * layer value and the margin are left out, so each area breaks there. A
+ * missing value is never stacked as 0, and the layers above it are not
+ * dropped onto the layer below. On a complete row the margin layer
+ * (`MARGIN_KEY`) is `pct` percent of the total of `totalKeys`; without a
+ * positive `pct` it is 0, so the layer can stay mounted. `COST_KNOWN_KEY` is
+ * 1 on a row with a stack, so a row without one is never compared.
  */
 export function stackRows(
   rows: readonly StackedAreaChartDatum[],
@@ -35,20 +43,29 @@ export function stackRows(
   const pct = num(marginPct);
   return rows.map(row => {
     const next: StackedAreaChartDatum = { ...row };
-    for (const key of layerKeys) next[key] = num(row[key]) ?? 0;
-    next[COST_KNOWN_KEY] = totalKeys.some(key => num(row[key]) != null) ? 1 : 0;
-    next[MARGIN_KEY] =
-      pct != null && pct > 0 ? layersTotal(next, totalKeys) * (pct / 100) : 0;
+    const complete = totalKeys.length > 0 && isCompleteRow(row, totalKeys);
+    for (const key of layerKeys) {
+      const value = num(row[key]);
+      if (complete && value != null) next[key] = value;
+      else delete next[key];
+    }
+    next[COST_KNOWN_KEY] = complete ? 1 : 0;
+    if (complete) {
+      next[MARGIN_KEY] =
+        pct != null && pct > 0 ? layersTotal(next, totalKeys) * (pct / 100) : 0;
+    } else {
+      delete next[MARGIN_KEY];
+    }
     return next;
   });
 }
 
 /**
  * Each layer's share of the total, in whole percent, at the last row where
- * every layer has a value and the total is above zero; when no row is
- * complete, at the last row with a total. A negative value counts as 0.
- * Rounded by largest remainder, so the shares add up to 100. All zeros when
- * no row has a total.
+ * every layer has a value and the total is above zero. A negative value
+ * counts as 0. Rounded by largest remainder, so the shares add up to 100.
+ * Empty when no row is complete: a row with a missing layer has no true
+ * total to take a share of.
  */
 export function stackWeights(
   rows: readonly StackedAreaChartDatum[],
@@ -58,17 +75,13 @@ export function stackWeights(
     Math.max(num(row[key]) ?? 0, 0);
   const totalOf = (row: StackedAreaChartDatum) =>
     layerKeys.reduce((sum, key) => sum + positive(row, key), 0);
-  const isComplete = (row: StackedAreaChartDatum) =>
-    layerKeys.every(key => num(row[key]) != null);
 
   let row: StackedAreaChartDatum | undefined;
   for (let i = rows.length - 1; i >= 0 && !row; i--) {
-    if (isComplete(rows[i]) && totalOf(rows[i]) > 0) row = rows[i];
+    if (isCompleteRow(rows[i], layerKeys) && totalOf(rows[i]) > 0)
+      row = rows[i];
   }
-  for (let i = rows.length - 1; i >= 0 && !row; i--) {
-    if (totalOf(rows[i]) > 0) row = rows[i];
-  }
-  if (!row) return Object.fromEntries(layerKeys.map(key => [key, 0]));
+  if (!row) return {};
 
   const total = totalOf(row);
   const shares = layerKeys.map(key => {
@@ -84,31 +97,6 @@ export function stackWeights(
   return Object.fromEntries(shares.map(share => [share.key, share.whole]));
 }
 
-/**
- * The compare values with gaps between two known values filled in a straight
- * line by row, as the chart draws them (the overlays are linear lines). Rows before the first and after the
- * last known value stay null.
- */
-function bridgedValues(
-  rows: readonly StackedAreaChartDatum[],
-  key: string,
-): Array<number | null> {
-  const values = rows.map(row => num(row[key]));
-  let prev = -1;
-  for (let i = 0; i < values.length; i++) {
-    const value = values[i];
-    if (value == null) continue;
-    if (prev >= 0 && i - prev > 1) {
-      const from = values[prev] as number;
-      for (let j = prev + 1; j < i; j++) {
-        values[j] = from + ((value - from) * (j - prev)) / (i - prev);
-      }
-    }
-    prev = i;
-  }
-  return values;
-}
-
 export type CompareZone = {
   x1: string | number;
   x2: string | number;
@@ -117,9 +105,10 @@ export type CompareZone = {
 
 /**
  * The x ranges where the compare line is above or below the stacked total
- * (the given layers plus the margin on rows from {@link stackRows}). Gaps in
- * the compare line are bridged as the line is drawn; a row with no cost is
- * on neither side. Each run of rows on one side becomes a range from its first
+ * (the given layers plus the margin on rows from {@link stackRows}). A row
+ * where the compare line has no value, or that has no stack, is on neither
+ * side, so a range never spans it (the line is not drawn across it either).
+ * Each run of rows on one side becomes a range from its first
  * row to the row after it (where the side changes), so adjacent ranges meet
  * on a row; a row where the line touches the stack starts the next range.
  * Ranges are whole rows: a crossing between two rows shows at the next, and a
@@ -174,15 +163,37 @@ export function compareRowZones(
   return zones;
 }
 
+/**
+ * `rows` with `key`'s value filled in, straight between its two neighbouring
+ * values, on every row between them: the line as it is drawn across those
+ * rows (a line that comes less often than the rows), for the compare zones.
+ */
+export function bridgeKey(
+  rows: readonly StackedAreaChartDatum[],
+  key: string,
+): StackedAreaChartDatum[] {
+  const at = rows
+    .map((row, i) => [i, num(row[key])] as const)
+    .filter((p): p is readonly [number, number] => p[1] != null);
+  const out = rows.slice();
+  for (let j = 1; j < at.length; j += 1) {
+    const [i0, v0] = at[j - 1];
+    const [i1, v1] = at[j];
+    for (let i = i0 + 1; i < i1; i += 1) {
+      out[i] = { ...rows[i], [key]: v0 + ((v1 - v0) * (i - i0)) / (i1 - i0) };
+    }
+  }
+  return out;
+}
+
 function compareSides(
   rows: readonly StackedAreaChartDatum[],
   layerKeys: readonly string[],
   compareKey: string,
 ): Array<CompareZone['kind'] | 'equal' | null> {
-  const line = bridgedValues(rows, compareKey);
-  return rows.map((row, i) => {
-    const value = line[i];
-    if (value == null || row[COST_KNOWN_KEY] === 0) return null;
+  return rows.map(row => {
+    const value = num(row[compareKey]);
+    if (value == null || row[COST_KNOWN_KEY] !== 1) return null;
     const stack = layersTotal(row, layerKeys) + (num(row[MARGIN_KEY]) ?? 0);
     // Sums of decimals are not exact: 1.8 + 0.6 + 0.45 + 0.45 is not 3.3.
     const tolerance = 1e-9 * Math.max(1, Math.abs(stack), Math.abs(value));
@@ -205,7 +216,8 @@ export function valueAxis(
   headroom = 0.05,
   bottom = 0,
 ): { min?: number; max: number; ticks: number[] } {
-  const low = Number.isFinite(bottom) && bottom < 0 ? bottom * (1 + headroom) : 0;
+  const low =
+    Number.isFinite(bottom) && bottom < 0 ? bottom * (1 + headroom) : 0;
   const high =
     Number.isFinite(top) && top > 0 ? top * (1 + headroom) : low < 0 ? 0 : 1;
   let exponent = Math.floor(Math.log10((high - low) / maxIntervals));
