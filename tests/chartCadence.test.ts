@@ -4,6 +4,9 @@ import {
   parseChartDate,
   seriesSpansRows,
 } from '#uilib/components/ui/Chart/chartCadence';
+import { buildHistoricalLineData } from '#uilib/components/ui/Chart/lightweight/lightweightForecastChart.helpers';
+import { bridgeKey } from '#uilib/components/ui/StackedAreaChart/StackedAreaChart.helpers';
+import { generateDriverChartData } from '#uilib/components/widgets/DriverCard/driverPerformanceChartData';
 
 const t = (d: string) => parseChartDate(d)!.time;
 const times = (...ds: string[]) => ds.map(t);
@@ -42,6 +45,19 @@ describe('detectCadence', () => {
     expect(detectCadence(times('2024-01-04', '2024-01-05', '2024-01-08'))).toBe(
       'businessDay',
     );
+  });
+
+  it('reads nothing from irregular dates', () => {
+    // Monthly, then a mid-month row: not daily.
+    expect(
+      detectCadence(
+        times('2024-01-01', '2024-02-01', '2024-03-01', '2024-03-17'),
+      ),
+    ).toBeNull();
+    // Weekly Fridays with one Thursday: not business days.
+    expect(
+      detectCadence(times('2024-01-05', '2024-01-11', '2024-01-19')),
+    ).toBeNull();
   });
 
   it('reads nothing from fewer than three dates or unsorted ones', () => {
@@ -107,6 +123,19 @@ describe('fillMissingPeriods', () => {
     ]);
   });
 
+  it('keeps a missing month inside a short month', () => {
+    const { rows } = fillMissingPeriods(
+      [{ date: '2023-01-30' }, { date: '2023-03-30' }, { date: '2023-04-30' }],
+      'date',
+    );
+    expect(dates(rows)).toEqual([
+      '2023-01-30',
+      '2023-02-28',
+      '2023-03-30',
+      '2023-04-30',
+    ]);
+  });
+
   it('leaves rows that are not all dates as they are', () => {
     const rows = [{ date: '1' }, { date: '2' }, { date: '5' }];
     expect(fillMissingPeriods(rows, 'date')).toEqual({ rows, cadence: null });
@@ -137,5 +166,44 @@ describe('seriesSpansRows', () => {
 
   it('never draws a line across its own missing periods', () => {
     expect(seriesSpansRows(rows, 'm', 'date', 'month')).toBe(false);
+  });
+});
+
+describe('bridgeKey', () => {
+  it('fills a value in straight between its neighbours', () => {
+    const rows = [{ x: 'a', p: 1 }, { x: 'b' }, { x: 'c' }, { x: 'd', p: 4 }];
+    expect(bridgeKey(rows, 'p').map(r => r.p)).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('the canvas chart’s line data', () => {
+  it('leaves whitespace at a month with no row', () => {
+    const points = buildHistoricalLineData([
+      { date: '2024-01-01', historical: 1 },
+      { date: '2024-02-01', historical: 2 },
+      { date: '2024-04-01', historical: 4 },
+    ]);
+    expect(points.map(p => ('value' in p ? p.value : null))).toEqual([
+      1,
+      2,
+      null,
+      4,
+    ]);
+  });
+});
+
+describe('the driver chart’s data', () => {
+  it('ends at the last value and keeps a null inside as a gap', () => {
+    const points = generateDriverChartData({
+      importance: 50,
+      normalized_series: {
+        '2024-01-01': 1,
+        '2024-02-01': null,
+        '2024-03-01': 3,
+        '2024-04-01': null,
+        '2024-05-01': null,
+      },
+    } as never);
+    expect(points.map(p => p.value)).toEqual([1, null, 3]);
   });
 });

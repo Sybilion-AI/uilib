@@ -163,6 +163,29 @@ export function compareRowZones(
   return zones;
 }
 
+/**
+ * `rows` with `key`'s value filled in, straight between its two neighbouring
+ * values, on every row between them: the line as it is drawn across those
+ * rows (a line that comes less often than the rows), for the compare zones.
+ */
+export function bridgeKey(
+  rows: readonly StackedAreaChartDatum[],
+  key: string,
+): StackedAreaChartDatum[] {
+  const at = rows
+    .map((row, i) => [i, num(row[key])] as const)
+    .filter((p): p is readonly [number, number] => p[1] != null);
+  const out = rows.slice();
+  for (let j = 1; j < at.length; j += 1) {
+    const [i0, v0] = at[j - 1];
+    const [i1, v1] = at[j];
+    for (let i = i0 + 1; i < i1; i += 1) {
+      out[i] = { ...rows[i], [key]: v0 + ((v1 - v0) * (i - i0)) / (i1 - i0) };
+    }
+  }
+  return out;
+}
+
 function compareSides(
   rows: readonly StackedAreaChartDatum[],
   layerKeys: readonly string[],
@@ -193,7 +216,8 @@ export function valueAxis(
   headroom = 0.05,
   bottom = 0,
 ): { min?: number; max: number; ticks: number[] } {
-  const low = Number.isFinite(bottom) && bottom < 0 ? bottom * (1 + headroom) : 0;
+  const low =
+    Number.isFinite(bottom) && bottom < 0 ? bottom * (1 + headroom) : 0;
   const high =
     Number.isFinite(top) && top > 0 ? top * (1 + headroom) : low < 0 ? 0 : 1;
   let exponent = Math.floor(Math.log10((high - low) / maxIntervals));

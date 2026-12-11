@@ -29,6 +29,7 @@ import {
 import {
   COST_KNOWN_KEY,
   MARGIN_KEY,
+  bridgeKey,
   chartBottom,
   chartTop,
   compareRowZones,
@@ -217,8 +218,12 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
     const zones = useMemo(() => {
       if (!zonesOn || compareKey == null) return [];
       const find = asBars ? compareRowZones : compareZones;
-      return find(rows, xKey, visibleKeys, compareKey);
-    }, [zonesOn, compareKey, asBars, rows, xKey, visibleKeys]);
+      // A compare line drawn across rows is compared as drawn.
+      const drawn = spanning.has(compareKey)
+        ? bridgeKey(rows, compareKey)
+        : rows;
+      return find(drawn, xKey, visibleKeys, compareKey);
+    }, [zonesOn, compareKey, asBars, rows, xKey, visibleKeys, spanning]);
     const zoneKinds = (['above', 'below'] as const).filter(kind =>
       zones.some(zone => zone.kind === kind),
     );

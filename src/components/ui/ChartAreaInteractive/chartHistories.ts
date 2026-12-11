@@ -23,6 +23,8 @@ export type HistoryItemData = {
    * colour to both.
    */
   color?: string;
+  /** @deprecated Ignored: a missing value is always a gap. To be removed. */
+  connectNulls?: boolean;
 };
 
 /** Data key of one history line in `chartData` rows. */

@@ -8,6 +8,7 @@ import type {
 } from 'lightweight-charts';
 import { ColorType } from 'lightweight-charts';
 
+import { fillMissingPeriods, seriesSpansRows } from '../chartCadence';
 import { applyQuantileBandConeToChartData } from '../quantileBandConeChartData';
 import { chartDateToUtcTimestamp } from './chartTime';
 import type { QuantileBandCustomData } from './quantileBandCustomSeries';
@@ -61,17 +62,33 @@ export function buildLightweightChartOptions(args: {
   };
 }
 
-/** A line's points; a row with no value is whitespace, a gap in the line. */
+/**
+ * A line's points. A row with no value, or a period missing between two rows
+ * (see `chartCadence`), is whitespace: a gap in the line. A line that comes
+ * less often than the rows and misses none of its own periods has no
+ * whitespace, so it is drawn across them.
+ */
 export type LinePoint = LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>;
 
+/** The rows with every missing period added, and whether `key` spans rows. */
+function filledFor(rows: ChartDataPoint[], key: string) {
+  const { rows: filled, cadence } = fillMissingPeriods(rows, 'date');
+  return {
+    filled,
+    spans: seriesSpansRows(filled, key, 'date', cadence),
+  };
+}
+
 function buildLineData(rows: ChartDataPoint[], key: string): LinePoint[] {
-  const out: LinePoint[] = rows.map(row => {
+  const { filled, spans } = filledFor(rows, key);
+  const out: LinePoint[] = [];
+  for (const row of filled) {
     const time = chartDateToUtcTimestamp(row.date);
     const v = row[key];
-    return typeof v === 'number' && Number.isFinite(v)
-      ? { time, value: v }
-      : { time };
-  });
+    if (typeof v === 'number' && Number.isFinite(v))
+      out.push({ time, value: v });
+    else if (!spans) out.push({ time });
+  }
   out.sort((a, b) => Number(a.time) - Number(b.time));
   return out;
 }
@@ -91,9 +108,12 @@ export function buildQuantileBandCustomData(
   rows: ChartDataPoint[],
   bandKey: string,
 ): Array<QuantileBandCustomData | WhitespaceData<UTCTimestamp>> {
-  const coned = applyQuantileBandConeToChartData(rows, bandKey);
+  const { filled, spans } = filledFor(
+    applyQuantileBandConeToChartData(rows, bandKey),
+    bandKey,
+  );
   const out: Array<QuantileBandCustomData | WhitespaceData<UTCTimestamp>> = [];
-  for (const row of coned) {
+  for (const row of filled) {
     const v = row[bandKey];
     if (
       !Array.isArray(v) ||
@@ -104,7 +124,7 @@ export function buildQuantileBandCustomData(
       !Number.isFinite(v[1])
     ) {
       // No range: whitespace, a gap in the band.
-      out.push({ time: chartDateToUtcTimestamp(row.date) });
+      if (!spans) out.push({ time: chartDateToUtcTimestamp(row.date) });
       continue;
     }
     out.push({

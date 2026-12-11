@@ -77,10 +77,24 @@ function monthsBetween(a: number, b: number): number | null {
 
 /**
  * The cadence of ascending, distinct times, or null with fewer than three (two
- * dates alone cannot tell a missing period from a slower cadence) or when the
- * steps fit no calendar step.
+ * dates alone cannot tell a missing period from a slower cadence), when the
+ * steps fit no calendar step, or when fewer than half the steps are a single
+ * period (irregular dates: a guess would cut the line into points).
  */
 export function detectCadence(times: readonly number[]): Cadence | null {
+  const cadence = calendarStep(times);
+  if (!cadence) return null;
+  let single = 0;
+  for (let i = 1; i < times.length; i += 1) {
+    if (missingBetween(times[i - 1], times[i], cadence).length === 0) {
+      single += 1;
+    }
+  }
+  return single * 2 >= times.length - 1 ? cadence : null;
+}
+
+/** The coarsest calendar step every step between the times is a multiple of. */
+function calendarStep(times: readonly number[]): Cadence | null {
   if (times.length < 3) return null;
   const steps: Array<[number, number]> = [];
   for (let i = 1; i < times.length; i += 1) {
@@ -122,7 +136,8 @@ function missingBetween(a: number, b: number, cadence: Cadence): number[] {
   for (let m = first + step; m < monthIndex(b); m += step) {
     const y = Math.floor(m / 12);
     const mo = m % 12;
-    out.push(monthEnd ? Date.UTC(y, mo + 1, 0) : Date.UTC(y, mo, day));
+    const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+    out.push(Date.UTC(y, mo, monthEnd ? last : Math.min(day, last)));
   }
   return out;
 }

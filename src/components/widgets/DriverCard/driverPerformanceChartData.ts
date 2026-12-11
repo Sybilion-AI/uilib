@@ -7,8 +7,9 @@ export type DriverPerformanceChartPoint = {
 };
 
 /**
- * The last 24 points of `normalized_series` (a null value stays, as a gap),
- * or a fallback sample when it has no value at all.
+ * The last 24 points of `normalized_series` up to its last value (a null
+ * value in them stays, as a gap), or a fallback sample when it has no value
+ * at all.
  */
 export function generateDriverChartData(
   driver: DriverData,
@@ -47,11 +48,13 @@ export function generateDriverChartData(
         };
       })
       .filter((item): item is DriverPerformanceChartPoint => item !== null)
-      .sort((a, b) => a.date.getTime() - b.date.getTime())
-      .slice(-24);
+      .sort((a, b) => a.date.getTime() - b.date.getTime());
+    // The 24 points up to the last value: nulls after it are no gap to show.
+    let end = seriesData.length;
+    while (end > 0 && seriesData[end - 1].value === null) end -= 1;
 
-    if (seriesData.some(p => p.value !== null)) {
-      return seriesData;
+    if (end > 0) {
+      return seriesData.slice(Math.max(0, end - 24), end);
     }
   }
 

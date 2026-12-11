@@ -31,6 +31,8 @@ export type ForecastItemData = {
    * histories, a forecast joins one only when this names it.
    */
   continues?: string | number;
+  /** @deprecated Ignored: a missing value is always a gap. To be removed. */
+  connectNulls?: boolean;
   /**
    * This line's style, over the chart's `forecastLineStyle`. `dotted` is for
    * a baseline (a last value held flat), not a forecast. Read by the

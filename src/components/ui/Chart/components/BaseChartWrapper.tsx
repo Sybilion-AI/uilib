@@ -153,6 +153,10 @@ export interface BaseChartWrapperProps {
    * gap in its line or band either way.
    */
   smooth?: boolean;
+  /** @deprecated Ignored: a missing value is always a gap. To be removed. */
+  connectHistoryNulls?: boolean;
+  /** @deprecated Ignored: a missing value is always a gap. To be removed. */
+  connectForecastNulls?: boolean;
   /** Draw history lines over the forecast lines (default: under them). */
   historyOnTop?: boolean;
   /** Mark each line's last point with a dot (default: on). */
