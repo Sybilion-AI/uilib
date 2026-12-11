@@ -62,7 +62,7 @@ export function ForecastLine({
       animationDuration={animationDuration}
       animationBegin={animationBegin}
       animationEasing="ease-out"
-      connectNulls
+      connectNulls={false}
     />
   );
 }

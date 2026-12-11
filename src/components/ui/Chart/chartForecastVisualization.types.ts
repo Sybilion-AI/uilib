@@ -93,12 +93,4 @@ export interface QuantileBandConfig {
    * bands (BaseChartWrapper, ChartAreaInteractive's default mode).
    */
   showInTooltip?: boolean;
-  /**
-   * Fill across months with no range (default false: the band breaks there).
-   * Read by the Recharts charts' bands (BaseChartWrapper, ChartAreaInteractive
-   * and its intervals and thresholds overlays), not by
-   * LightweightForecastChart. The band is always drawn straight between
-   * months.
-   */
-  connectNulls?: boolean;
 }

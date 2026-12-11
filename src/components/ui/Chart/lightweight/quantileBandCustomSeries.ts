@@ -63,23 +63,24 @@ class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
     }
 
     const style = this.getStyle();
-    const segments: Array<{ x: number; yU: number; yL: number }> = [];
+    // Runs of points with a range; whitespace or an off-scale point ends a
+    // run, so the band breaks there.
+    const runs: Array<Array<{ x: number; yU: number; yL: number }>> = [[]];
 
     for (const bar of pane.bars) {
       const d = bar.originalData;
-      if (this.isWhitespaceFn(d)) {
-        continue;
-      }
-      const p = d as QuantileBandCustomData;
-      const yU = priceConverter(p.upper);
-      const yL = priceConverter(p.lower);
+      const p = this.isWhitespaceFn(d) ? null : (d as QuantileBandCustomData);
+      const yU = p ? priceConverter(p.upper) : null;
+      const yL = p ? priceConverter(p.lower) : null;
       if (yU === null || yL === null) {
+        if (runs[runs.length - 1].length > 0) runs.push([]);
         continue;
       }
-      segments.push({ x: bar.x, yU, yL });
+      runs[runs.length - 1].push({ x: bar.x, yU, yL });
     }
 
-    if (segments.length < 2) {
+    const drawn = runs.filter(r => r.length >= 2);
+    if (drawn.length === 0) {
       return;
     }
 
@@ -89,17 +90,18 @@ class QuantileBandPaneRenderer implements ICustomSeriesPaneRenderer {
           ? style.strokeOpacity
           : undefined;
       const prevAlpha = context.globalAlpha;
-      const upper: MediaXY[] = segments.map(s => ({ x: s.x, y: s.yU }));
-      const lowerRev: MediaXY[] = segments
-        .map(s => ({ x: s.x, y: s.yL }))
-        .reverse();
-
       context.beginPath();
-      appendPolyline(context, upper, true);
-      const last = segments[segments.length - 1]!;
-      context.lineTo(last.x, last.yL);
-      appendPolyline(context, lowerRev, false);
-      context.closePath();
+      for (const segments of drawn) {
+        const upper: MediaXY[] = segments.map(s => ({ x: s.x, y: s.yU }));
+        const lowerRev: MediaXY[] = segments
+          .map(s => ({ x: s.x, y: s.yL }))
+          .reverse();
+        appendPolyline(context, upper, true);
+        const last = segments[segments.length - 1]!;
+        context.lineTo(last.x, last.yL);
+        appendPolyline(context, lowerRev, false);
+        context.closePath();
+      }
       context.fillStyle = style.fill;
       context.fill();
 

@@ -4,6 +4,7 @@ import type {
   DeepPartial,
   LineData,
   UTCTimestamp,
+  WhitespaceData,
 } from 'lightweight-charts';
 import { ColorType } from 'lightweight-charts';
 
@@ -60,45 +61,38 @@ export function buildLightweightChartOptions(args: {
   };
 }
 
-export function buildHistoricalLineData(
-  rows: ChartDataPoint[],
-): LineData<UTCTimestamp>[] {
-  const out: LineData<UTCTimestamp>[] = [];
-  for (const row of rows) {
-    const v = row.historical;
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    out.push({
-      time: chartDateToUtcTimestamp(row.date),
-      value: v,
-    });
-  }
+/** A line's points; a row with no value is whitespace, a gap in the line. */
+export type LinePoint = LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>;
+
+function buildLineData(rows: ChartDataPoint[], key: string): LinePoint[] {
+  const out: LinePoint[] = rows.map(row => {
+    const time = chartDateToUtcTimestamp(row.date);
+    const v = row[key];
+    return typeof v === 'number' && Number.isFinite(v)
+      ? { time, value: v }
+      : { time };
+  });
   out.sort((a, b) => Number(a.time) - Number(b.time));
   return out;
+}
+
+export function buildHistoricalLineData(rows: ChartDataPoint[]): LinePoint[] {
+  return buildLineData(rows, 'historical');
 }
 
 export function buildForecastLineData(
   rows: ChartDataPoint[],
   forecastKey: string,
-): LineData<UTCTimestamp>[] {
-  const out: LineData<UTCTimestamp>[] = [];
-  for (const row of rows) {
-    const v = row[forecastKey];
-    if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    out.push({
-      time: chartDateToUtcTimestamp(row.date),
-      value: v,
-    });
-  }
-  out.sort((a, b) => Number(a.time) - Number(b.time));
-  return out;
+): LinePoint[] {
+  return buildLineData(rows, forecastKey);
 }
 
 export function buildQuantileBandCustomData(
   rows: ChartDataPoint[],
   bandKey: string,
-): QuantileBandCustomData[] {
+): Array<QuantileBandCustomData | WhitespaceData<UTCTimestamp>> {
   const coned = applyQuantileBandConeToChartData(rows, bandKey);
-  const out: QuantileBandCustomData[] = [];
+  const out: Array<QuantileBandCustomData | WhitespaceData<UTCTimestamp>> = [];
   for (const row of coned) {
     const v = row[bandKey];
     if (
@@ -109,6 +103,8 @@ export function buildQuantileBandCustomData(
       !Number.isFinite(v[0]) ||
       !Number.isFinite(v[1])
     ) {
+      // No range: whitespace, a gap in the band.
+      out.push({ time: chartDateToUtcTimestamp(row.date) });
       continue;
     }
     out.push({

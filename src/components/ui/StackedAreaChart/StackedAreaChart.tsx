@@ -3,12 +3,17 @@ import { ReactNode, forwardRef, useMemo } from 'react';
 
 import ChartS from '#uilib/components/ui/Chart/Chart.styl';
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
+import {
+  fillMissingPeriods,
+  spanningKeys,
+} from '#uilib/components/ui/Chart/chartCadence';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
 // Straight from the components, not the Chart index, which also loads the
 // canvas chart (lightweight-charts) and its styles.
 import { ChartContainer } from '#uilib/components/ui/Chart/components/ChartContainer';
 import { ChartPlacedTooltip as ChartTooltip } from '#uilib/components/ui/Chart/components/ChartPlacedTooltip';
 import { useLegendState } from '#uilib/components/ui/Chart/hooks/useLegendState';
+import { lineCurve } from '#uilib/components/ui/Chart/lineCurve';
 import {
   Area,
   Bar,
@@ -114,7 +119,7 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
   (
     {
       className,
-      data,
+      data: dataProp,
       xKey,
       layers,
       overlays = NO_OVERLAYS,
@@ -135,10 +140,29 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
       xAxisLabel,
       yAxisLabel,
       height,
+      smooth = false,
       ...props
     },
     ref,
   ) => {
+    // A period missing between two dated rows gets an empty row: the stack
+    // and every line break there. An overlay that comes less often than the
+    // rows and misses none of its own periods is drawn across them.
+    const { rows: data, cadence } = useMemo(
+      () => fillMissingPeriods(dataProp, xKey),
+      [dataProp, xKey],
+    );
+    const spanning = useMemo(
+      () =>
+        spanningKeys(
+          data,
+          overlays.map(o => o.key),
+          xKey,
+          cadence,
+        ),
+      [data, overlays, xKey, cadence],
+    );
+    const curve = lineCurve(smooth);
     const legend = useLegendState();
     const hidden: ReadonlySet<string> = hiddenKeys ?? legend.hiddenSeries;
     // With hiddenKeys and no onToggleKey nothing can change visibility, so
@@ -353,7 +377,7 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
               ) : (
                 <Area
                   key={layer.key}
-                  type="linear"
+                  type={curve}
                   dataKey={layer.key}
                   name={layer.key}
                   fill={layerColor(layer, index)}
@@ -378,7 +402,7 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
               ) : (
                 <Area
                   key={MARGIN_KEY}
-                  type="linear"
+                  type={curve}
                   dataKey={MARGIN_KEY}
                   name={MARGIN_KEY}
                   fill={marginColor}
@@ -390,14 +414,15 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
               ))}
             {overlays.map(overlay => {
               const color = overlayColor(overlay);
-              const lone = !asBars && overlay.dotLonePoints;
+              const spans = spanning.has(overlay.key);
+              const lone = !asBars && !spans && overlay.dotLonePoints;
               // A value with no value in the rows on either side draws no
               // line at all: it gets a dot.
               const hasValue = (i: number) => isNumber(rows[i]?.[overlay.key]);
               return (
                 <Line
                   key={overlay.key}
-                  type="linear"
+                  type={curve}
                   dataKey={overlay.key}
                   name={overlay.key}
                   stroke={color}
@@ -432,8 +457,9 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
                         : false
                   }
                   activeDot={false}
-                  // A row with no value is a gap, never bridged.
-                  connectNulls={false}
+                  // A row with no value is a gap, unless the line comes less
+                  // often than the rows and misses none of its own periods.
+                  connectNulls={spans}
                   isAnimationActive={false}
                   hide={hidden.has(overlay.key)}
                 />

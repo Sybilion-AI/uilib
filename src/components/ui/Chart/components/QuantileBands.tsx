@@ -5,6 +5,7 @@ import {
 import { Area } from 'recharts';
 
 import type { QuantileBandConfig } from '../chartForecastVisualization.types';
+import { lineCurve } from '../lineCurve';
 
 export const DEFAULT_QUANTILE_BAND_COLOR = FORECAST_COLORS_MAP['#04ADC3'];
 
@@ -17,6 +18,13 @@ interface QuantileBandsProps {
   animationBegin: number;
   customBands: QuantileBandConfig[];
   showLegend?: boolean;
+  /** Draw the bands as curves (default: straight between points). */
+  smooth?: boolean;
+  /**
+   * Bands drawn across rows with no range: ones that come less often than the
+   * rows and miss none of their own periods (see `chartCadence`).
+   */
+  spanningKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -32,6 +40,8 @@ export function QuantileBands({
   animationBegin,
   customBands,
   showLegend = true,
+  smooth = false,
+  spanningKeys,
 }: QuantileBandsProps) {
   return (
     <>
@@ -48,8 +58,7 @@ export function QuantileBands({
                 ? `${quantileBandKey}-${index}`
                 : `quantile-band-${index}`
             }
-            // Straight between months: a curve would show values nobody gave.
-            type="linear"
+            type={lineCurve(smooth)}
             dataKey={band.key}
             name={band.name}
             stroke={band.strokeWidth ? fillColor : 'none'}
@@ -60,7 +69,9 @@ export function QuantileBands({
             // fillOpacity={band.opacity}
             legendType={showLegend === false ? 'none' : undefined}
             tooltipType={band.showInTooltip === false ? 'none' : undefined}
-            connectNulls={band.connectNulls ?? false}
+            // A row with no range is a gap, unless the band comes less often
+            // than the rows and misses none of its own periods.
+            connectNulls={spanningKeys?.has(band.key) ?? false}
             dot={false}
             activeDot={false}
             isAnimationActive={animate}

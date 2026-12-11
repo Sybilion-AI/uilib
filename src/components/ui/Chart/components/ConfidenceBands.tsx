@@ -27,7 +27,7 @@ export function ConfidenceBands({
         isAnimationActive={animate}
         animationDuration={ANIMATION_DURATION}
         animationBegin={ANIMATION_BEGIN}
-        connectNulls
+        connectNulls={false}
         hide={hidden}
       />
 
@@ -41,7 +41,7 @@ export function ConfidenceBands({
         isAnimationActive={animate}
         animationDuration={ANIMATION_DURATION}
         animationBegin={ANIMATION_BEGIN}
-        connectNulls
+        connectNulls={false}
         hide={hidden}
       />
     </>

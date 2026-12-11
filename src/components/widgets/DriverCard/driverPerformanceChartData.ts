@@ -2,10 +2,14 @@ import type { DriverData } from '../DriverMap/driverMapGeography';
 
 export type DriverPerformanceChartPoint = {
   date: Date;
-  value: number;
+  /** null: no value that month, a gap in the line. */
+  value: number | null;
 };
 
-/** Last non-null points from `normalized_series`, or deterministic fallback sample. */
+/**
+ * The last 24 points of `normalized_series` (a null value stays, as a gap),
+ * or a fallback sample when it has no value at all.
+ */
 export function generateDriverChartData(
   driver: DriverData,
   precision: number = 7,
@@ -14,7 +18,6 @@ export function generateDriverChartData(
     const entries = Object.entries(driver.normalized_series);
 
     const seriesData = entries
-      .filter(([, value]) => value !== null)
       .map(([date, value]) => {
         let parsedDate: Date;
         try {
@@ -33,7 +36,10 @@ export function generateDriverChartData(
           return null;
         }
 
-        const numericValue = parseFloat((value as number).toFixed(precision));
+        const numericValue =
+          typeof value === 'number'
+            ? parseFloat(value.toFixed(precision))
+            : null;
 
         return {
           date: parsedDate,
@@ -44,7 +50,7 @@ export function generateDriverChartData(
       .sort((a, b) => a.date.getTime() - b.date.getTime())
       .slice(-24);
 
-    if (seriesData.length > 0) {
+    if (seriesData.some(p => p.value !== null)) {
       return seriesData;
     }
   }

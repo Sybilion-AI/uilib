@@ -61,7 +61,7 @@ export function HistoricalLine({
       animationDuration={animationDuration}
       animationBegin={animationBegin}
       animationEasing="ease-out"
-      connectNulls
+      connectNulls={false}
     />
   );
 }

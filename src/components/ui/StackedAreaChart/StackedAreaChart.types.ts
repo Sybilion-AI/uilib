@@ -59,7 +59,10 @@ export interface StackedAreaChartProps extends Omit<
   HTMLAttributes<HTMLDivElement>,
   'children'
 > {
-  /** Rows in x order. */
+  /**
+   * Rows in x order. With dates (`YYYY-MM-DD` or `YYYY-MM`) in `xKey`, a
+   * period missing between two rows, at the rows' own cadence, is a gap.
+   */
   data: StackedAreaChartDatum[];
   /** Data key holding the x value (a date string such as `2026-01-01`, or a label). */
   xKey: string;
@@ -111,4 +114,6 @@ export interface StackedAreaChartProps extends Omit<
   tooltipLabelFormatter?: (value: string | number) => string;
   /** Fixed chart height in px; defaults to a 16:9 responsive box. */
   height?: number;
+  /** Draw the areas and lines as curves (default: straight between rows). */
+  smooth?: boolean;
 }

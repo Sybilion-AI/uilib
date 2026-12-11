@@ -31,6 +31,7 @@ import { LegendPayload } from 'recharts/types/component/DefaultLegendContent';
 
 import { normalizeTooltipPayload } from '../Chart.helpers';
 import type { ChartConfig } from '../Chart.types';
+import { fillMissingPeriods, spanningKeys } from '../chartCadence';
 import { getPlotViewBox, resolveChartMargin } from '../tools/chartPlotGeometry';
 import { formatDate } from '../tools/formatters';
 import S from './BaseChartWrapper.styl';
@@ -146,18 +147,19 @@ export interface BaseChartWrapperProps {
    * `formatNumber`, which is the axis's and often compact ("1.2k").
    */
   formatTooltipValue?: (value: number) => string;
-  /** Draw history lines across months with no value (default: a gap). */
-  connectHistoryNulls?: boolean;
-  /** Draw forecast lines across months with no value (default: a gap). */
-  connectForecastNulls?: boolean;
+  /**
+   * Draw the lines and range bands as curves. Default: straight between
+   * points, since a curve shows values nobody gave. A row with no value is a
+   * gap in its line or band either way.
+   */
+  smooth?: boolean;
   /** Draw history lines over the forecast lines (default: under them). */
   historyOnTop?: boolean;
   /** Mark each line's last point with a dot (default: on). */
   showEndDots?: boolean;
   /**
-   * Dot a point a line would leave invisible, so it still shows: with no
-   * value on either side on a line not drawn across gaps, or a line's only
-   * value on one drawn across them (default: off).
+   * Dot a value with no value on either side, which its line, broken at
+   * every gap, would leave invisible (default: off).
    */
   dotLonePoints?: boolean;
   formatDate?: (value: string, detailed?: boolean) => string;
@@ -287,7 +289,7 @@ const BaseChartWrapperContent = forwardRef<
 >((props, ref) => {
   const {
     chartConfig = {},
-    chartData,
+    chartData: chartDataProp,
     historicalLineColor,
     forecastData = [],
     historyData,
@@ -313,8 +315,7 @@ const BaseChartWrapperContent = forwardRef<
     autoScaleYAxis = true,
     formatNumber,
     formatTooltipValue,
-    connectHistoryNulls,
-    connectForecastNulls,
+    smooth = false,
     historyOnTop,
     showEndDots,
     dotLonePoints,
@@ -362,6 +363,32 @@ const BaseChartWrapperContent = forwardRef<
     legendWidth = 1000,
     legendMarginLeft = 0,
   } = props;
+
+  // A period with no row (a month between two monthly rows) gets an empty
+  // row, so every line and band breaks there; a line that comes less often
+  // than the rows and misses none of its own periods is drawn across them.
+  const { rows: chartData, cadence: chartCadence } = useMemo(
+    () =>
+      xAxisType === 'number'
+        ? { rows: chartDataProp, cadence: null }
+        : fillMissingPeriods(chartDataProp, 'date'),
+    [chartDataProp, xAxisType],
+  );
+  const spanning = useMemo(
+    () =>
+      spanningKeys(
+        chartData,
+        [
+          ...historySeriesKeys(historyData),
+          ...forecastData.map(f => `forecast_${f.id}`),
+          ...(quantileBands ?? []).map(b => b.key),
+        ],
+        'date',
+        chartCadence,
+      ),
+    [chartData, chartCadence, historyData, forecastData, quantileBands],
+  );
+
   // A number axis has no dates to format: its default prints the number.
   const formatDateFn =
     formatDateProp ?? (xAxisType === 'number' ? String : formatDate);
@@ -903,6 +930,8 @@ const BaseChartWrapperContent = forwardRef<
               animationBegin={0}
               customBands={quantileBands}
               showLegend={showLegend}
+              smooth={smooth}
+              spanningKeys={spanning}
             />
           )}
 
@@ -918,8 +947,8 @@ const BaseChartWrapperContent = forwardRef<
             disableHistoricalAnimation={disableHistoricalAnimation}
             showLegend={showLegend}
             forecastLineStyle={forecastLineStyle}
-            connectHistoryNulls={connectHistoryNulls}
-            connectForecastNulls={connectForecastNulls}
+            smooth={smooth}
+            spanningKeys={spanning}
             historyOnTop={historyOnTop}
             showEndDots={showEndDots}
             dotLonePoints={dotLonePoints}

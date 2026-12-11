@@ -151,6 +151,50 @@ describe('ChartLines (BaseChartWrapper, ChartAreaInteractive)', () => {
   });
 });
 
+describe('BaseChartWrapper: missing rows and smooth', () => {
+  it('breaks a monthly line at a month that has no row at all', () => {
+    const { container } = lineChart({
+      chartData: [
+        { date: month(0), historical: 1 },
+        { date: month(1), historical: 2 },
+        { date: month(3), historical: 4 },
+        { date: month(4), historical: 5 },
+      ],
+      historicalLineColor: '#101010',
+    });
+    expect(pieces(lineIn(container, '#101010'))).toBe(2);
+  });
+
+  it('draws a quarterly line across a monthly chart when it misses no quarter', () => {
+    const { container } = lineChart({
+      chartData: [0, 1, 2, 3, 4, 5, 6].map(i => ({
+        date: month(i),
+        historical: i,
+        ...(i % 3 === 0 ? { forecast_1: i } : {}),
+      })),
+      historicalLineColor: '#101010',
+      forecastData: [{ id: 1, name: 'Q', color: '#202020' }],
+    });
+    expect(pieces(lineIn(container, '#202020'))).toBe(1);
+  });
+
+  it('curves the lines only with smooth', () => {
+    const rows = [0, 1, 2, 3].map(i => ({ date: month(i), historical: i * i }));
+    const straight = lineChart({
+      chartData: rows,
+      historicalLineColor: '#101010',
+    });
+    expect(curved(lineIn(straight.container, '#101010'))).toBe(false);
+    straight.unmount();
+    const smooth = lineChart({
+      chartData: rows,
+      historicalLineColor: '#101010',
+      smooth: true,
+    });
+    expect(curved(lineIn(smooth.container, '#101010'))).toBe(true);
+  });
+});
+
 describe('QuantileBands (range band)', () => {
   const range = (low: number, high: number): [number, number] => [low, high];
   const ROWS = [
@@ -161,7 +205,7 @@ describe('QuantileBands (range band)', () => {
     { date: month(4), forecast_1: 6, band: range(5, 9) },
   ];
 
-  it('breaks at a month with no range unless told to connect, and is straight', () => {
+  it('breaks at a month with no range, and is straight', () => {
     const { container } = lineChart({
       chartData: ROWS,
       forecastData: [{ id: 1, name: 'F', color: '#202020' }],

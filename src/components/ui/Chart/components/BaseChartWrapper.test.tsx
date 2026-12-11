@@ -177,7 +177,7 @@ describe('BaseChartWrapper lines across missing months', () => {
     return layers[layers.length - 1] as HTMLElement;
   };
 
-  it('leaves a gap by default', async () => {
+  it('always leaves a gap', async () => {
     const container = await renderChart(640, {
       chartData: gappy,
       forecastData,
@@ -186,24 +186,14 @@ describe('BaseChartWrapper lines across missing months', () => {
     expect(moves(lastLayer(container), 1)).toBe(2);
   });
 
-  it('joins only history when asked', async () => {
-    const history = await renderChart(640, {
-      chartData: gappy,
-      forecastData,
-      connectHistoryNulls: true,
-    });
-    expect(moves(lastLayer(history), 0)).toBe(1);
-    expect(moves(lastLayer(history), 1)).toBe(2);
-  });
-
-  it('joins forecasts when asked', async () => {
+  it('leaves a gap when smooth too', async () => {
     const container = await renderChart(640, {
       chartData: gappy,
       forecastData,
-      connectForecastNulls: true,
+      smooth: true,
     });
     expect(moves(lastLayer(container), 0)).toBe(2);
-    expect(moves(lastLayer(container), 1)).toBe(1);
+    expect(moves(lastLayer(container), 1)).toBe(2);
   });
 });
 
@@ -313,7 +303,7 @@ describe('BaseChartWrapper range bands across missing months', () => {
     quantiles: ['0.1', '0.9'] as [string, string],
     opacity: 0.12,
   };
-  const areaMoves = async (connectNulls?: boolean) => {
+  const areaMoves = async (smooth?: boolean) => {
     width = 640;
     const { container } = render(
       <BaseChartWrapper
@@ -323,7 +313,8 @@ describe('BaseChartWrapper range bands across missing months', () => {
         isDarkTheme={false}
         height={H}
         showLegend={false}
-        quantileBands={[{ ...band, connectNulls }]}
+        quantileBands={[band]}
+        smooth={smooth}
       />,
     );
     await waitFor(() =>
@@ -334,12 +325,12 @@ describe('BaseChartWrapper range bands across missing months', () => {
       .length;
   };
 
-  // ENG-2505: a month with no range is a gap unless the band asks to fill.
-  it('leaves a gap by default', async () => {
+  // ENG-2505: a month with no range is always a gap.
+  it('leaves a gap', async () => {
     expect(await areaMoves()).toBe(2);
   });
 
-  it('fills across them when the band says so', async () => {
-    expect(await areaMoves(true)).toBe(1);
+  it('leaves a gap when smooth too', async () => {
+    expect(await areaMoves(true)).toBe(2);
   });
 });
