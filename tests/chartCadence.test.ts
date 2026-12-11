@@ -164,6 +164,24 @@ describe('seriesSpansRows', () => {
     expect(seriesSpansRows(rows, 'g', 'date', 'month')).toBe(false);
   });
 
+  it('spans a quarterly forecast joined to its history the month before', () => {
+    const joined = rows.map((r, i) => (i === 2 ? { ...r, q: 3 } : r));
+    expect(seriesSpansRows(joined.slice(2), 'q', 'date', 'month')).toBe(true);
+  });
+
+  it('spans a line whose dates differ from the other line’s', () => {
+    const mixed = [
+      { date: '2024-01-01', a: 1 },
+      { date: '2024-01-28', b: 1 },
+      { date: '2024-02-01', a: 2 },
+      { date: '2024-02-28', b: 2 },
+      { date: '2024-03-01', a: 3 },
+      { date: '2024-03-28', b: 3 },
+    ];
+    expect(seriesSpansRows(mixed, 'a', 'date', null)).toBe(true);
+    expect(seriesSpansRows(mixed, 'b', 'date', null)).toBe(true);
+  });
+
   it('never draws a line across its own missing periods', () => {
     expect(seriesSpansRows(rows, 'm', 'date', 'month')).toBe(false);
   });
@@ -189,6 +207,17 @@ describe('the canvas chart’s line data', () => {
       null,
       4,
     ]);
+  });
+});
+
+describe('the canvas chart’s line data, rows sharing a date', () => {
+  it('keeps each time once, the value over whitespace', () => {
+    const points = buildHistoricalLineData([
+      { date: '2024-01-01', historical: 5 },
+      { date: '2024-01-01', forecast_1: 6 },
+    ]);
+    expect(points).toHaveLength(1);
+    expect('value' in points[0] && points[0].value).toBe(5);
   });
 });
 

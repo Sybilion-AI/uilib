@@ -9,10 +9,10 @@
  * missing month; a row the chart adds there has no values, so every line and
  * band breaks at it.
  *
- * A line can come less often than the chart (a quarterly line on a monthly
- * chart): it then has no value on most rows. Read on its own dates, such a line
- * is drawn across those rows when it misses none of its own periods, and breaks
- * at all of them otherwise.
+ * A line can come less often than the rows (a quarterly line on a monthly
+ * chart): it then has no value on most rows. Read on its own dates, such a
+ * line is drawn across those rows when it misses none of its own periods, and
+ * breaks at all of them otherwise (see `seriesSpansRows`).
  */
 
 export type Cadence =
@@ -207,8 +207,12 @@ const hasValue = (v: unknown) =>
 
 /**
  * Whether the series under `key` should be drawn across rows it has no value
- * for: only when it comes less often than the chart (`chartCadence`) and
- * misses none of its own periods. Otherwise every row with no value is a gap.
+ * for: when, read on its own dates, it comes regularly and less often than
+ * the rows (`chartCadence`; with no chart cadence, rows of mixed dates, any
+ * regular cadence) and misses none of its own periods. A first step shorter
+ * than the rest (a forecast joined to its history the month before) does not
+ * count. Otherwise every row with no value is a gap. Two values alone are
+ * never enough to tell.
  */
 export function seriesSpansRows(
   rows: readonly Record<string, unknown>[],
@@ -216,7 +220,6 @@ export function seriesSpansRows(
   xKey: string,
   chartCadence: Cadence | null,
 ): boolean {
-  if (!chartCadence) return false;
   const times: number[] = [];
   for (const row of rows) {
     if (!hasValue(row[key])) continue;
@@ -224,8 +227,17 @@ export function seriesSpansRows(
     if (!p) return false;
     times.push(p.time);
   }
+  if (times.length > 3) {
+    const first = times[1] - times[0];
+    let rest = Infinity;
+    for (let i = 2; i < times.length; i += 1) {
+      rest = Math.min(rest, times[i] - times[i - 1]);
+    }
+    if (first < rest) times.shift();
+  }
   const own = detectCadence(times);
-  if (!own || RANK[own] <= RANK[chartCadence]) return false;
+  if (!own) return false;
+  if (chartCadence && RANK[own] <= RANK[chartCadence]) return false;
   for (let i = 1; i < times.length; i += 1) {
     if (missingBetween(times[i - 1], times[i], own).length > 0) return false;
   }

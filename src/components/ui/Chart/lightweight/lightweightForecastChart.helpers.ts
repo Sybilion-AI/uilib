@@ -70,13 +70,30 @@ export function buildLightweightChartOptions(args: {
  */
 export type LinePoint = LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>;
 
+/**
+ * `points` sorted, each time once (a value kept over whitespace) and only
+ * finite times: lightweight-charts refuses anything else.
+ */
+function distinctTimes<P extends { time: UTCTimestamp }>(points: P[]): P[] {
+  const sorted = points
+    .filter(p => Number.isFinite(Number(p.time)))
+    .sort((a, b) => Number(a.time) - Number(b.time));
+  const out: P[] = [];
+  for (const p of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.time === p.time) {
+      if (Object.keys(last).length === 1) out[out.length - 1] = p;
+      continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
 /** The rows with every missing period added, and whether `key` spans rows. */
 function filledFor(rows: ChartDataPoint[], key: string) {
   const { rows: filled, cadence } = fillMissingPeriods(rows, 'date');
-  return {
-    filled,
-    spans: seriesSpansRows(filled, key, 'date', cadence),
-  };
+  return { filled, spans: seriesSpansRows(filled, key, 'date', cadence) };
 }
 
 function buildLineData(rows: ChartDataPoint[], key: string): LinePoint[] {
@@ -89,8 +106,7 @@ function buildLineData(rows: ChartDataPoint[], key: string): LinePoint[] {
       out.push({ time, value: v });
     else if (!spans) out.push({ time });
   }
-  out.sort((a, b) => Number(a.time) - Number(b.time));
-  return out;
+  return distinctTimes(out);
 }
 
 export function buildHistoricalLineData(rows: ChartDataPoint[]): LinePoint[] {
@@ -133,8 +149,7 @@ export function buildQuantileBandCustomData(
       upper: v[1],
     });
   }
-  out.sort((a, b) => Number(a.time) - Number(b.time));
-  return out;
+  return distinctTimes(out);
 }
 
 export function findNearestChartRow(

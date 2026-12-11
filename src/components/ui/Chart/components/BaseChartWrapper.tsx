@@ -378,19 +378,21 @@ const BaseChartWrapperContent = forwardRef<
         : fillMissingPeriods(chartDataProp, 'date'),
     [chartDataProp, xAxisType],
   );
+  // Joined, so arrays passed inline do not redo the work on every render.
+  const seriesKeysJoined = [
+    ...historySeriesKeys(historyData),
+    ...forecastData.map(f => `forecast_${f.id}`),
+    ...(quantileBands ?? []).map(b => b.key),
+  ].join('\u0000');
   const spanning = useMemo(
     () =>
       spanningKeys(
         chartData,
-        [
-          ...historySeriesKeys(historyData),
-          ...forecastData.map(f => `forecast_${f.id}`),
-          ...(quantileBands ?? []).map(b => b.key),
-        ],
+        seriesKeysJoined.split('\u0000'),
         'date',
         chartCadence,
       ),
-    [chartData, chartCadence, historyData, forecastData, quantileBands],
+    [chartData, seriesKeysJoined, chartCadence],
   );
 
   // A number axis has no dates to format: its default prints the number.
