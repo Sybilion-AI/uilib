@@ -78,6 +78,13 @@ export interface BarChartProps extends Omit<
   markers?: BarChartMarker[];
   /** Draw a line at zero, for bars either side of it (default: off). */
   zeroLine?: boolean;
+  /**
+   * Print each bar's value past its end, formatted with `valueFormatter`
+   * (default: off). A stacked bar prints its total past the stack. The chart
+   * decides by itself whether they fit: when any value would run into the
+   * next bar's (dense bars), it prints none.
+   */
+  showValues?: boolean;
   /** Fixed chart height in px; defaults to a 16:9 responsive box. */
   height?: number;
   /** Draw the bars at once, without the grow-in animation. */

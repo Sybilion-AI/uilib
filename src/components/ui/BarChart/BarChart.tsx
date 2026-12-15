@@ -22,6 +22,7 @@ import {
   CartesianGrid,
   Cell,
   Label,
+  LabelList,
   BarChart as RechartsBarChart,
   ReferenceLine,
   XAxis,
@@ -29,7 +30,11 @@ import {
 } from 'recharts';
 
 import S from './BarChart.styl';
-import { BarChartProps, BarChartSeries } from './BarChart.types';
+import {
+  BarChartDatum,
+  BarChartProps,
+  BarChartSeries,
+} from './BarChart.types';
 import {
   CATEGORY_TICK_LINE_HEIGHT,
   CategoryTick,
@@ -42,6 +47,14 @@ import {
   sideLabelLayout,
   sideRowHeight,
 } from './SideCategoryTick';
+import {
+  VALUE_LABEL_TOP_MARGIN,
+  ValueLabel,
+  barValue,
+  valueLabelTexts,
+  valueLabelsFit,
+  widestValueLabel,
+} from './ValueLabel';
 import { useFontsVersion } from './wrapLabel';
 
 const STACK_ID = 'stack';
@@ -96,6 +109,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
       onToggleKey,
       markers,
       zeroLine = false,
+      showValues = false,
       height,
       disableAnimation,
       ...props
@@ -129,14 +143,23 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     const [fontFamily, setFontFamily] = useState<string | null>(null);
     // The chart's width, so sideways labels leave the bars room.
     const [chartWidth, setChartWidth] = useState(0);
+    // The plot box's height (the chart without its legend), so values beside
+    // sideways bars are printed only when each bar is a line of text tall.
+    const [boxHeight, setBoxHeight] = useState(0);
     useEffect(() => {
       const root = rootRef.current;
       setFontFamily(root ? getComputedStyle(root).fontFamily : '');
       if (!root || typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(([entry]) =>
-        setChartWidth(Math.round(entry.contentRect.width)),
-      );
+      const box = root.firstElementChild;
+      const observer = new ResizeObserver(entries => {
+        for (const entry of entries) {
+          if (entry.target === root)
+            setChartWidth(Math.round(entry.contentRect.width));
+          else setBoxHeight(Math.round(entry.contentRect.height));
+        }
+      });
       observer.observe(root);
+      if (box) observer.observe(box);
       return () => observer.disconnect();
     }, []);
     const fontsVersion = useFontsVersion();
@@ -222,6 +245,84 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
     const valueLine = (value: number) =>
       isHorizontal ? { x: value } : { y: value };
     const stackId = mode === 'stacked' ? STACK_ID : undefined;
+
+    // Each bar's value printed past its end (a stack's total past the
+    // stack), only when every value fits without running into its
+    // neighbour's; a dense chart prints none and keeps the tooltip.
+    const formatValue = useMemo(
+      () => valueFormatter ?? ((v: number) => String(v)),
+      [valueFormatter],
+    );
+    const visibleKeys = useMemo(
+      () => series.map(item => item.key).filter(key => !hidden.has(key)),
+      [series, hidden],
+    );
+    const stacked = mode === 'stacked';
+    const widestValue = useMemo(
+      () =>
+        showValues && fontFamily !== null
+          ? widestValueLabel(
+              valueLabelTexts(data, visibleKeys, stacked, formatValue),
+              fontFamily,
+            )
+          : 0,
+      // fontsVersion: measure again with the loaded font.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [
+        showValues,
+        data,
+        visibleKeys,
+        stacked,
+        formatValue,
+        fontFamily,
+        fontsVersion,
+      ],
+    );
+    const valueAxisWidth = valueAxisLabel ? 64 : 48;
+    const categoryAxisWidth = sideAxisWidth(
+      side.labelWidth,
+      !!categoryAxisLabel,
+    );
+    const showValueLabels =
+      showValues &&
+      valueLabelsFit({
+        horizontal: isHorizontal,
+        plotWidth: isHorizontal
+          ? chartWidth - categoryAxisWidth - CHART_MARGIN * 2
+          : chartWidth - valueAxisWidth - CHART_MARGIN * 2,
+        plotHeight:
+          boxHeight -
+          (valueAxisLabel
+            ? CATEGORY_AXIS_HEIGHT_WITH_LABEL
+            : CATEGORY_AXIS_HEIGHT) -
+          CHART_MARGIN * 2,
+        bars:
+          data.length * (stacked ? 1 : visibleKeys.length),
+        widest: widestValue,
+      });
+    const valueSides = useMemo(() => {
+      let below = false;
+      if (showValueLabels && !stacked) {
+        for (const row of data)
+          for (const key of visibleKeys) if (isNegative(row[key])) below = true;
+      }
+      return { below };
+    }, [showValueLabels, stacked, data, visibleKeys]);
+    const valueRoom = Math.ceil(widestValue) + 8;
+    const chartMargin = {
+      top:
+        !isHorizontal && markers?.length
+          ? MARKER_LABEL_TOP_MARGIN
+          : !isHorizontal && showValueLabels
+            ? VALUE_LABEL_TOP_MARGIN
+            : CHART_MARGIN,
+      right: isHorizontal && showValueLabels ? valueRoom : CHART_MARGIN,
+      bottom:
+        !isHorizontal && valueSides.below
+          ? VALUE_LABEL_TOP_MARGIN
+          : CHART_MARGIN,
+      left: isHorizontal && valueSides.below ? valueRoom : CHART_MARGIN,
+    };
     const barRadius: [number, number, number, number] | number =
       mode === 'stacked' ? 0 : isHorizontal ? [0, 3, 3, 0] : [3, 3, 0, 0];
 
@@ -264,16 +365,9 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
           <RechartsBarChart
             data={data}
             layout={isHorizontal ? 'vertical' : 'horizontal'}
-            // A marker's label sits above its line; the axis may end on it.
-            {...(!isHorizontal &&
-              markers?.length && {
-                margin: {
-                  top: MARKER_LABEL_TOP_MARGIN,
-                  right: 5,
-                  bottom: 5,
-                  left: 5,
-                },
-              })}
+            // A marker's label sits above its line, and a value past its
+            // bar's end; the axis may end on either.
+            margin={chartMargin}
             accessibilityLayer
           >
             {showGrid && (
@@ -312,7 +406,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                       fontFamily={fontFamily ?? ''}
                     />
                   }
-                  width={sideAxisWidth(side.labelWidth, !!categoryAxisLabel)}
+                  width={categoryAxisWidth}
                 >
                   {categoryLabel}
                 </YAxis>
@@ -352,7 +446,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   tickLine={false}
                   axisLine={axisLine}
                   // Room for the title beside the tick labels.
-                  width={valueAxisLabel ? 64 : 48}
+                  width={valueAxisWidth}
                   tickFormatter={valueFormatter}
                 >
                   {valueLabel}
@@ -403,6 +497,34 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                       />
                     ))
                   : null}
+                {showValueLabels && (
+                  <LabelList
+                    // From the row itself: recharts counts a label's index
+                    // among the drawn bars only, not the rows.
+                    dataKey={(row: BarChartDatum) =>
+                      barValue(row, item.key, visibleKeys, stacked)
+                    }
+                    content={(p: {
+                      x?: number | string;
+                      y?: number | string;
+                      width?: number | string;
+                      height?: number | string;
+                      value?: unknown;
+                    }) =>
+                      typeof p.value === 'number' ? (
+                        <ValueLabel
+                          x={p.x}
+                          y={p.y}
+                          width={p.width}
+                          height={p.height}
+                          text={formatValue(p.value)}
+                          negative={p.value < 0}
+                          horizontal={isHorizontal}
+                        />
+                      ) : null
+                    }
+                  />
+                )}
               </Bar>
             ))}
             {markers?.map((marker, i) => (
