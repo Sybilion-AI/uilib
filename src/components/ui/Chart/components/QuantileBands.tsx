@@ -20,11 +20,6 @@ interface QuantileBandsProps {
   showLegend?: boolean;
   /** Draw the bands as curves (default: straight between points). */
   smooth?: boolean;
-  /**
-   * Bands drawn across rows with no range: ones that come less often than the
-   * rows and miss none of their own periods (see `chartCadence`).
-   */
-  spanningKeys?: ReadonlySet<string>;
 }
 
 /**
@@ -41,7 +36,6 @@ export function QuantileBands({
   customBands,
   showLegend = true,
   smooth = false,
-  spanningKeys,
 }: QuantileBandsProps) {
   return (
     <>
@@ -69,9 +63,8 @@ export function QuantileBands({
             // fillOpacity={band.opacity}
             legendType={showLegend === false ? 'none' : undefined}
             tooltipType={band.showInTooltip === false ? 'none' : undefined}
-            // A row with no range is a gap, unless the band comes less often
-            // than the rows and misses none of its own periods.
-            connectNulls={spanningKeys?.has(band.key) ?? false}
+            // A row with no range is always a gap.
+            connectNulls={false}
             dot={false}
             activeDot={false}
             isAnimationActive={animate}

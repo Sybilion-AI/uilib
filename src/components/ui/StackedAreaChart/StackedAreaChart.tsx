@@ -3,10 +3,7 @@ import { ReactNode, forwardRef, useMemo } from 'react';
 
 import ChartS from '#uilib/components/ui/Chart/Chart.styl';
 import type { ChartConfig } from '#uilib/components/ui/Chart/Chart.types';
-import {
-  fillMissingPeriods,
-  spanningKeys,
-} from '#uilib/components/ui/Chart/chartCadence';
+import { fillMissingPeriods } from '#uilib/components/ui/Chart/chartCadence';
 import { getChartSeriesColor } from '#uilib/components/ui/Chart/chartSeriesPalette';
 // Straight from the components, not the Chart index, which also loads the
 // canvas chart (lightweight-charts) and its styles.
@@ -29,7 +26,6 @@ import {
 import {
   COST_KNOWN_KEY,
   MARGIN_KEY,
-  bridgeKey,
   chartBottom,
   chartTop,
   compareRowZones,
@@ -147,16 +143,10 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
     ref,
   ) => {
     // A period missing between two dated rows gets an empty row: the stack
-    // and every line break there. An overlay that comes less often than the
-    // rows and misses none of its own periods is drawn across them.
-    const overlayKeysJoined = joinKeys(overlays.map(o => o.key));
-    const { rows: data, cadence } = useMemo(
-      () => fillMissingPeriods(dataProp, xKey),
+    // and every line break there.
+    const data = useMemo(
+      () => fillMissingPeriods(dataProp, xKey).rows,
       [dataProp, xKey],
-    );
-    const spanning = useMemo(
-      () => spanningKeys(data, splitKeys(overlayKeysJoined), xKey, cadence),
-      [data, overlayKeysJoined, xKey, cadence],
     );
     const curve = lineCurve(smooth);
     const legend = useLegendState();
@@ -215,12 +205,8 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
     const zones = useMemo(() => {
       if (!zonesOn || compareKey == null) return [];
       const find = asBars ? compareRowZones : compareZones;
-      // A compare line drawn across rows is compared as drawn.
-      const drawn = spanning.has(compareKey)
-        ? bridgeKey(rows, compareKey)
-        : rows;
-      return find(drawn, xKey, visibleKeys, compareKey);
-    }, [zonesOn, compareKey, asBars, rows, xKey, visibleKeys, spanning]);
+      return find(rows, xKey, visibleKeys, compareKey);
+    }, [zonesOn, compareKey, asBars, rows, xKey, visibleKeys]);
     const zoneKinds = (['above', 'below'] as const).filter(kind =>
       zones.some(zone => zone.kind === kind),
     );
@@ -416,8 +402,7 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
               ))}
             {overlays.map(overlay => {
               const color = overlayColor(overlay);
-              const spans = spanning.has(overlay.key);
-              const lone = !asBars && !spans && (overlay.dotLonePoints ?? true);
+              const lone = !asBars && (overlay.dotLonePoints ?? true);
               // A value with no value in the rows on either side draws no
               // line at all: it gets a dot.
               const hasValue = (i: number) => isNumber(rows[i]?.[overlay.key]);
@@ -459,9 +444,8 @@ const StackedAreaChart = forwardRef<HTMLDivElement, StackedAreaChartProps>(
                         : false
                   }
                   activeDot={false}
-                  // A row with no value is a gap, unless the line comes less
-                  // often than the rows and misses none of its own periods.
-                  connectNulls={spans}
+                  // A row with no value is always a gap.
+                  connectNulls={false}
                   isAnimationActive={false}
                   hide={hidden.has(overlay.key)}
                 />

@@ -2,10 +2,8 @@ import {
   detectCadence,
   fillMissingPeriods,
   parseChartDate,
-  seriesSpansRows,
 } from '#uilib/components/ui/Chart/chartCadence';
 import { buildHistoricalLineData } from '#uilib/components/ui/Chart/lightweight/lightweightForecastChart.helpers';
-import { bridgeKey } from '#uilib/components/ui/StackedAreaChart/StackedAreaChart.helpers';
 import { generateDriverChartData } from '#uilib/components/widgets/DriverCard/driverPerformanceChartData';
 
 const t = (d: string) => parseChartDate(d)!.time;
@@ -142,72 +140,6 @@ describe('fillMissingPeriods', () => {
   });
 });
 
-describe('seriesSpansRows', () => {
-  const rows = [
-    { date: '2024-01-01', m: 1, q: 1, g: 1 },
-    { date: '2024-02-01', m: 2 },
-    { date: '2024-03-01', m: 3 },
-    { date: '2024-04-01', m: 4, q: 4 },
-    { date: '2024-05-01', m: 5 },
-    { date: '2024-06-01', m: 6 },
-    { date: '2024-07-01', m: 7, q: 7, g: 7 },
-    { date: '2024-08-01', m: 8 },
-    { date: '2024-09-01', m: 9 },
-    { date: '2024-10-01', m: 10, q: 10, g: 10 },
-  ];
-
-  it('draws a quarterly line across a monthly chart when it misses no quarter', () => {
-    expect(seriesSpansRows(rows, 'q', 'date', 'month')).toBe(true);
-  });
-
-  it('breaks a quarterly line that misses a quarter', () => {
-    expect(seriesSpansRows(rows, 'g', 'date', 'month')).toBe(false);
-  });
-
-  it('spans a quarterly forecast joined to its history the month before', () => {
-    const joined = rows.map((r, i) => (i === 2 ? { ...r, q: 3 } : r));
-    expect(seriesSpansRows(joined.slice(2), 'q', 'date', 'month', true)).toBe(
-      true,
-    );
-  });
-
-  it('spans a line whose dates differ from the other line’s', () => {
-    const mixed = [
-      { date: '2024-01-01', a: 1 },
-      { date: '2024-01-28', b: 1 },
-      { date: '2024-02-01', a: 2 },
-      { date: '2024-02-28', b: 2 },
-      { date: '2024-03-01', a: 3 },
-      { date: '2024-03-28', b: 3 },
-    ];
-    expect(seriesSpansRows(mixed, 'a', 'date', null)).toBe(true);
-    expect(seriesSpansRows(mixed, 'b', 'date', null)).toBe(true);
-  });
-
-  it('reads a history from its first value', () => {
-    // Mar, then Sep, Dec, Mar: June is missing, so no span.
-    const history = [
-      { date: '2023-03-01', h: 1 },
-      { date: '2023-06-01' },
-      { date: '2023-09-01', h: 3 },
-      { date: '2023-12-01', h: 4 },
-      { date: '2024-03-01', h: 5 },
-    ];
-    expect(seriesSpansRows(history, 'h', 'date', 'month')).toBe(false);
-  });
-
-  it('never draws a line across its own missing periods', () => {
-    expect(seriesSpansRows(rows, 'm', 'date', 'month')).toBe(false);
-  });
-});
-
-describe('bridgeKey', () => {
-  it('fills a value in straight between its neighbours', () => {
-    const rows = [{ x: 'a', p: 1 }, { x: 'b' }, { x: 'c' }, { x: 'd', p: 4 }];
-    expect(bridgeKey(rows, 'p').map(r => r.p)).toEqual([1, 2, 3, 4]);
-  });
-});
-
 describe('the canvas chart’s line data', () => {
   it('leaves whitespace at a month with no row', () => {
     const points = buildHistoricalLineData([
@@ -220,6 +152,23 @@ describe('the canvas chart’s line data', () => {
       2,
       null,
       4,
+    ]);
+  });
+
+  it('leaves whitespace at every month a quarterly-looking line has no value for', () => {
+    const rows = [0, 1, 2, 3, 4, 5, 6].map(i => ({
+      date: `2024-0${i + 1}-01`,
+      ...(i % 3 === 0 ? { historical: i } : {}),
+    }));
+    const points = buildHistoricalLineData(rows);
+    expect(points.map(p => ('value' in p ? p.value : null))).toEqual([
+      0,
+      null,
+      null,
+      3,
+      null,
+      null,
+      6,
     ]);
   });
 });
