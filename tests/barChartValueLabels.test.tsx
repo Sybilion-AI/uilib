@@ -4,6 +4,7 @@ import { BarChart } from '#uilib/components/ui/BarChart';
 import {
   stackTotal,
   valueLabelsFit,
+  valuePitch,
 } from '#uilib/components/ui/BarChart/ValueLabel';
 import '@testing-library/jest-dom';
 import { act, render } from '@testing-library/react';
@@ -209,19 +210,40 @@ describe('stackTotal', () => {
     expect(stackTotal({ a: 5, b: -2 }, ['a', 'b'])).toBeUndefined();
     expect(stackTotal({ a: 5, b: 2 }, ['a', 'b'])).toEqual({ on: 'b', total: 7 });
     expect(stackTotal({ a: 5, b: null }, ['a', 'b'])).toEqual({ on: 'a', total: 5 });
+    expect(stackTotal({ a: 0.1, b: 0.2 }, ['a', 'b'])?.total).toBe(0.3);
   });
 });
 
 describe('valueLabelsFit', () => {
   it('needs an upright slot as wide as the widest value', () => {
     const base = { horizontal: false, plotHeight: 200, widest: 30 };
-    expect(valueLabelsFit({ ...base, plotWidth: 340, bars: 10 })).toBe(true);
-    expect(valueLabelsFit({ ...base, plotWidth: 300, bars: 10 })).toBe(false);
+    const one = { ...base, barsPerCategory: 1 };
+    expect(valueLabelsFit({ ...one, plotWidth: 340, categories: 10 })).toBe(true);
+    expect(valueLabelsFit({ ...one, plotWidth: 300, categories: 10 })).toBe(false);
+  });
+
+  it('spaces grouped values as recharts spaces grouped bars', () => {
+    // Two categories of three: bands of 331px, each bar's share 85.6px.
+    expect(valuePitch(662, 2, 3)).toBeCloseTo(89.6);
+    const base = {
+      horizontal: false,
+      plotWidth: 662,
+      plotHeight: 200,
+      categories: 2,
+      barsPerCategory: 3,
+    };
+    expect(valueLabelsFit({ ...base, widest: 85 })).toBe(true);
+    expect(valueLabelsFit({ ...base, widest: 100 })).toBe(false);
   });
 
   it('needs a line of text per sideways bar', () => {
-    const base = { horizontal: true, plotWidth: 600, widest: 30 };
-    expect(valueLabelsFit({ ...base, plotHeight: 140, bars: 10 })).toBe(true);
-    expect(valueLabelsFit({ ...base, plotHeight: 100, bars: 10 })).toBe(false);
+    const base = {
+      horizontal: true,
+      plotWidth: 600,
+      widest: 30,
+      barsPerCategory: 1,
+    };
+    expect(valueLabelsFit({ ...base, plotHeight: 140, categories: 10 })).toBe(true);
+    expect(valueLabelsFit({ ...base, plotHeight: 100, categories: 10 })).toBe(false);
   });
 });

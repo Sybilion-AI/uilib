@@ -37,7 +37,10 @@ export function stackTotal(
     total += v;
     on = key;
   }
-  return on === undefined ? undefined : { on, total };
+  // Rounded off float noise (0.1 + 0.2), which would print as a long value.
+  return on === undefined
+    ? undefined
+    : { on, total: Number(total.toPrecision(12)) };
 }
 
 /**
@@ -87,39 +90,69 @@ export function widestValueLabel(texts: string[], fontFamily = ''): number {
   return widest;
 }
 
+/** recharts' default gap between categories, as a share of each side of a band. */
+const CATEGORY_GAP_SHARE = 0.1;
+/** recharts' default gap between the bars of one category, in px. */
+const BAR_GAP = 4;
+
+/**
+ * Distance between the centres of neighbouring values, in px, laid out as
+ * recharts lays out bars: each category gets a band; one bar a category
+ * (or a stack) has the next value a band away; grouped bars split the band,
+ * less the category gaps, with a 4px gap between them. A bar narrower than
+ * its share (maxBarSize) keeps its centre there.
+ */
+export function valuePitch(
+  plotLength: number,
+  categories: number,
+  barsPerCategory: number,
+): number {
+  if (categories <= 0) return 0;
+  const band = plotLength / categories;
+  if (barsPerCategory <= 1) return band;
+  const share =
+    (band * (1 - 2 * CATEGORY_GAP_SHARE) - (barsPerCategory - 1) * BAR_GAP) /
+    barsPerCategory;
+  return share + BAR_GAP;
+}
+
 /**
  * Whether every value fits beside its bar without running into the next
- * one's: over upright bars each value needs its bar's slot (the bar and its
- * share of the gaps) to be as wide as the widest value; beside sideways bars
- * each bar's slot must be a line of text tall, and the values may take at
- * most a quarter of the chart's width.
+ * one's: over upright bars the distance between neighbouring values must be
+ * as wide as the widest value; beside sideways bars it must be a line of text
+ * tall, and the values may take at most a quarter of the chart's width.
  */
 export function valueLabelsFit({
   horizontal,
   plotWidth,
   plotHeight,
-  bars,
+  categories,
+  barsPerCategory,
   widest,
 }: {
   horizontal: boolean;
-  /** Width of the plot (the chart less its value axis), in px. */
+  /** Width of the plot (the chart less its axes), in px. */
   plotWidth: number;
-  /** Height of the plot (the chart less its category axis), in px. */
+  /** Height of the plot (the chart less its axes), in px. */
   plotHeight: number;
-  /** Bars drawn: categories times visible series (one per category when stacked). */
-  bars: number;
+  categories: number;
+  /** Visible series a category (1 when stacked). */
+  barsPerCategory: number;
   /** Width of the widest value, in px. */
   widest: number;
 }): boolean {
-  if (bars <= 0 || widest <= 0) return false;
+  if (categories <= 0 || barsPerCategory <= 0 || widest <= 0) return false;
   if (horizontal) {
     return (
-      plotHeight > 0 &&
-      plotHeight / bars >= VALUE_LABEL_HEIGHT &&
+      valuePitch(plotHeight, categories, barsPerCategory) >=
+        VALUE_LABEL_HEIGHT &&
       widest + VALUE_LABEL_GAP <= plotWidth * MAX_VALUE_LABEL_SHARE
     );
   }
-  return plotWidth > 0 && plotWidth / bars >= widest + VALUE_LABEL_SIDE_ROOM * 2;
+  return (
+    valuePitch(plotWidth, categories, barsPerCategory) >=
+    widest + VALUE_LABEL_SIDE_ROOM * 2
+  );
 }
 
 export interface ValueLabelProps {

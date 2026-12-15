@@ -296,33 +296,44 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
             ? CATEGORY_AXIS_HEIGHT_WITH_LABEL
             : CATEGORY_AXIS_HEIGHT) -
           CHART_MARGIN * 2,
-        bars:
-          data.length * (stacked ? 1 : visibleKeys.length),
+        categories: data.length,
+        barsPerCategory: stacked ? 1 : visibleKeys.length,
         widest: widestValue,
       });
-    const valueSides = useMemo(() => {
-      let below = false;
-      if (showValueLabels && !stacked) {
-        for (const row of data)
-          for (const key of visibleKeys) if (isNegative(row[key])) below = true;
-      }
-      return { below };
-    }, [showValueLabels, stacked, data, visibleKeys]);
+    const valuesBelowZero = useMemo(
+      () =>
+        showValueLabels &&
+        !stacked &&
+        data.some(row => visibleKeys.some(key => isNegative(row[key]))),
+      [showValueLabels, stacked, data, visibleKeys],
+    );
     const valueRoom = Math.ceil(widestValue) + 8;
-    const chartMargin = {
-      top:
-        !isHorizontal && markers?.length
-          ? MARKER_LABEL_TOP_MARGIN
-          : !isHorizontal && showValueLabels
-            ? VALUE_LABEL_TOP_MARGIN
-            : CHART_MARGIN,
-      right: isHorizontal && showValueLabels ? valueRoom : CHART_MARGIN,
-      bottom:
-        !isHorizontal && valueSides.below
+    // Room past the far end of the value axis for its largest value; a value
+    // below zero gets its room inside the axis (padding), so it never lands
+    // on the category labels.
+    const top =
+      !isHorizontal && markers?.length
+        ? MARKER_LABEL_TOP_MARGIN
+        : !isHorizontal && showValueLabels
           ? VALUE_LABEL_TOP_MARGIN
-          : CHART_MARGIN,
-      left: isHorizontal && valueSides.below ? valueRoom : CHART_MARGIN,
-    };
+          : CHART_MARGIN;
+    const right = isHorizontal && showValueLabels ? valueRoom : CHART_MARGIN;
+    const chartMargin = useMemo(
+      () => ({ top, right, bottom: CHART_MARGIN, left: CHART_MARGIN }),
+      [top, right],
+    );
+    const belowZeroRoom = valuesBelowZero
+      ? isHorizontal
+        ? valueRoom
+        : VALUE_LABEL_TOP_MARGIN
+      : 0;
+    const valueAxisPadding = useMemo(
+      () =>
+        isHorizontal
+          ? { left: belowZeroRoom, right: 0 }
+          : { top: 0, bottom: belowZeroRoom },
+      [isHorizontal, belowZeroRoom],
+    );
     const barRadius: [number, number, number, number] | number =
       mode === 'stacked' ? 0 : isHorizontal ? [0, 3, 3, 0] : [3, 3, 0, 0];
 
@@ -385,6 +396,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   tickLine={false}
                   axisLine={axisLine}
                   tickFormatter={valueFormatter}
+                  padding={valueAxisPadding}
                   height={
                     valueAxisLabel ? CATEGORY_AXIS_HEIGHT_WITH_LABEL : undefined
                   }
@@ -445,6 +457,7 @@ const BarChart = forwardRef<HTMLDivElement, BarChartProps>(
                   type="number"
                   tickLine={false}
                   axisLine={axisLine}
+                  padding={valueAxisPadding}
                   // Room for the title beside the tick labels.
                   width={valueAxisWidth}
                   tickFormatter={valueFormatter}
