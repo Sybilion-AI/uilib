@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.9.7](https://github.com/Sybilion-AI/uilib/compare/v1.9.6...v1.9.7) (2026-12-15)
+
+
+### Bug Fixes
+
+* **charts:** never draw a line across a missing value, however a series is spaced ([#44](https://github.com/Sybilion-AI/uilib/issues/44)) ([#45](https://github.com/Sybilion-AI/uilib/issues/45)) ([5afe3af](https://github.com/Sybilion-AI/uilib/commit/5afe3af8daedbcbf02dbded401324badc4effe19)), closes [#42](https://github.com/Sybilion-AI/uilib/issues/42)
+
 ### [1.9.6](https://github.com/Sybilion-AI/uilib/compare/v1.9.5...v1.9.6) (2026-12-15)
 
 ### [1.9.5](https://github.com/Sybilion-AI/uilib/compare/v1.9.4...v1.9.5) (2026-12-11)
