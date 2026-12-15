@@ -22,9 +22,8 @@ const MISSING_MONTHS: ChartDataPoint[] = Array.from({ length: 24 }, (_, i) => i)
       : { date: monthDate(i), historical: price(i) },
   );
 
-// A monthly line with two quarterly lines: the first has a value every third
-// month and misses none, so it is drawn across the months between; the second
-// misses one quarter, so it breaks.
+// A monthly line with two lines that have a value only every third month: a
+// month with no value is a gap, so both are dots, never joined across.
 const QUARTERLY_LINES: HistoryItemData[] = [
   { id: 'm', name: 'Monthly price', color: '#000000' },
   { id: 'q', name: 'Quarterly contract price', color: '#216BF7' },
@@ -131,8 +130,8 @@ export function ChartGapsDemo({ isDarkTheme }: { isDarkTheme: boolean }) {
         renderId="gaps-missing-months"
       />
       <Demo
-        title="A quarterly line on a monthly chart"
-        description="The blue line comes every third month and misses none, so it is drawn across the months between. The green one misses Oct 2024, so it breaks into dots."
+        title="Values every third month on a monthly chart"
+        description="The blue and green lines have a value only every third month. The months between have no value, so they are gaps: each value is a dot, never a line drawn through months nobody gave a value for."
         chartData={QUARTERLY}
         historyData={QUARTERLY_LINES}
         smooth={smooth}

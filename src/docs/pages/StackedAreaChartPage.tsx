@@ -29,8 +29,8 @@ const COST_ROWS: StackedAreaChartDatum[] = Array.from(
       energy: Number((0.6 + 0.15 * Math.cos(i / 3)).toFixed(2)),
       labour: Number((0.45 + i * 0.004).toFixed(2)),
       freight: Number((0.2 + 0.05 * wave).toFixed(2)),
-      // A price every third month: quarterly and missing no quarter, so the
-      // line is drawn across the months between.
+      // A price every third month: the months between have no value, so they
+      // are gaps and each price is a dot.
       paid:
         i % 3 === 0 ? Number((3.3 + 0.35 * Math.sin(i / 5)).toFixed(2)) : null,
     };

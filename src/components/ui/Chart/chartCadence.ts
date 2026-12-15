@@ -9,10 +9,8 @@
  * missing month; a row the chart adds there has no values, so every line and
  * band breaks at it.
  *
- * A line can come less often than the rows (a quarterly line on a monthly
- * chart): it then has no value on most rows. Read on its own dates, such a
- * line is drawn across those rows when it misses none of its own periods, and
- * breaks at all of them otherwise (see `seriesSpansRows`).
+ * A row with no value is always a gap, for every series: a line is never drawn
+ * across it, however its own values are spaced.
  */
 
 export type Cadence =
@@ -23,16 +21,6 @@ export type Cadence =
   | 'month'
   | 'quarter'
   | 'year';
-
-/** Coarser cadences rank higher. */
-const RANK: Record<Cadence, number> = {
-  day: 0,
-  businessDay: 1,
-  week: 2,
-  month: 3,
-  quarter: 4,
-  year: 5,
-};
 
 const DAY_MS = 86_400_000;
 
@@ -199,58 +187,4 @@ export function fillMissingPeriods<T extends Record<string, unknown>>(
     out.push(rows[i]);
   }
   return { rows: out, cadence };
-}
-
-const hasValue = (v: unknown) =>
-  (typeof v === 'number' && Number.isFinite(v)) ||
-  (Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number'));
-
-/**
- * Whether the series under `key` should be drawn across rows it has no value
- * for: when, read on its own dates, it comes regularly and less often than
- * the rows (`chartCadence`; with no chart cadence, rows of mixed dates, any
- * regular cadence) and misses none of its own periods. For a `joined` series
- * (a forecast joined to its history) the first value does not count when
- * three follow it. Otherwise every row with no value is a gap. Two values
- * alone are never enough to tell.
- */
-export function seriesSpansRows(
-  rows: readonly Record<string, unknown>[],
-  key: string,
-  xKey: string,
-  chartCadence: Cadence | null,
-  /** The series starts with a join to another line (a forecast's to its history). */
-  joined = false,
-): boolean {
-  const times: number[] = [];
-  for (const row of rows) {
-    if (!hasValue(row[key])) continue;
-    const p = parseChartDate(row[xKey]);
-    if (!p) return false;
-    times.push(p.time);
-  }
-  // A join to another line (a forecast's to its history) is left out of the
-  // reading, at any distance, when enough values follow it.
-  if (joined && times.length > 3) times.shift();
-  const own = detectCadence(times);
-  if (!own) return false;
-  if (chartCadence && RANK[own] <= RANK[chartCadence]) return false;
-  for (let i = 1; i < times.length; i += 1) {
-    if (missingBetween(times[i - 1], times[i], own).length > 0) return false;
-  }
-  return true;
-}
-
-/** The keys of `keys` whose series are drawn across rows with no value. */
-export function spanningKeys(
-  rows: readonly Record<string, unknown>[],
-  keys: readonly string[],
-  xKey: string,
-  chartCadence: Cadence | null,
-  /** Whether a key's series starts with a join to another line. */
-  isJoined: (key: string) => boolean = () => false,
-): Set<string> {
-  return new Set(
-    keys.filter(k => seriesSpansRows(rows, k, xKey, chartCadence, isJoined(k))),
-  );
 }

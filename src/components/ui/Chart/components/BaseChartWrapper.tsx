@@ -31,7 +31,7 @@ import { LegendPayload } from 'recharts/types/component/DefaultLegendContent';
 
 import { normalizeTooltipPayload } from '../Chart.helpers';
 import type { ChartConfig } from '../Chart.types';
-import { fillMissingPeriods, spanningKeys } from '../chartCadence';
+import { fillMissingPeriods } from '../chartCadence';
 import { getPlotViewBox, resolveChartMargin } from '../tools/chartPlotGeometry';
 import { formatDate } from '../tools/formatters';
 import S from './BaseChartWrapper.styl';
@@ -369,32 +369,13 @@ const BaseChartWrapperContent = forwardRef<
   } = props;
 
   // A period with no row (a month between two monthly rows) gets an empty
-  // row, so every line and band breaks there; a line that comes less often
-  // than the rows and misses none of its own periods is drawn across them.
-  const { rows: chartData, cadence: chartCadence } = useMemo(
+  // row, so every line and band breaks there.
+  const chartData = useMemo(
     () =>
       xAxisType === 'number'
-        ? { rows: chartDataProp, cadence: null }
-        : fillMissingPeriods(chartDataProp, 'date'),
+        ? chartDataProp
+        : fillMissingPeriods(chartDataProp, 'date').rows,
     [chartDataProp, xAxisType],
-  );
-  // Joined, so arrays passed inline do not redo the work on every render.
-  const seriesKeysJoined = [
-    ...historySeriesKeys(historyData),
-    ...forecastData.map(f => `forecast_${f.id}`),
-    ...(quantileBands ?? []).map(b => b.key),
-  ].join('\u0000');
-  const spanning = useMemo(
-    () =>
-      spanningKeys(
-        chartData,
-        seriesKeysJoined.split('\u0000'),
-        'date',
-        chartCadence,
-        // A forecast may start with its join to a history line.
-        key => key.startsWith('forecast_'),
-      ),
-    [chartData, seriesKeysJoined, chartCadence],
   );
 
   // A number axis has no dates to format: its default prints the number.
@@ -939,7 +920,6 @@ const BaseChartWrapperContent = forwardRef<
               customBands={quantileBands}
               showLegend={showLegend}
               smooth={smooth}
-              spanningKeys={spanning}
             />
           )}
 
@@ -956,7 +936,6 @@ const BaseChartWrapperContent = forwardRef<
             showLegend={showLegend}
             forecastLineStyle={forecastLineStyle}
             smooth={smooth}
-            spanningKeys={spanning}
             historyOnTop={historyOnTop}
             showEndDots={showEndDots}
             dotLonePoints={dotLonePoints}

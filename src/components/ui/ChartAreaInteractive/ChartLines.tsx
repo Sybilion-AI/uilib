@@ -138,7 +138,6 @@ export const ChartLines = memo(
     showEndDots = true,
     dotLonePoints = true,
     smooth = false,
-    spanningKeys,
   }: {
     chartData: ChartDataPoint[];
     forecastData?: ForecastItemData[];
@@ -163,11 +162,6 @@ export const ChartLines = memo(
     dotLonePoints?: boolean;
     /** Draw the lines as curves (default: straight between points). */
     smooth?: boolean;
-    /**
-     * Lines drawn across rows with no value: ones that come less often than
-     * the rows and miss none of their own periods (see `chartCadence`).
-     */
-    spanningKeys?: ReadonlySet<string>;
   }) => {
     const dotStroke = isDarkTheme ? '#000000' : '#FFFFFF';
 
@@ -255,7 +249,6 @@ export const ChartLines = memo(
       const isEnd = endDot && lastIndex >= 0 && i === lastIndex;
       const isAlone =
         dotLonePoints &&
-        !spanningKeys?.has(dataKey) &&
         chartData[i - 1]?.[dataKey] == null &&
         chartData[i + 1]?.[dataKey] == null;
       if (isEnd || isAlone) {
@@ -285,8 +278,7 @@ export const ChartLines = memo(
     const historyZIndex = historyOnTop ? DefaultZIndexes.line + 1 : undefined;
 
     // Straight between points unless `smooth`: a curve can bulge past both
-    // points and show values nobody gave. A missing value is a gap, unless
-    // the line comes less often than the rows and misses none of its periods.
+    // points and show values nobody gave. A missing value is always a gap.
     const curve = lineCurve(smooth);
 
     const historyElements = historyLines.map(({ dataKey, name, color }) => {
@@ -314,7 +306,7 @@ export const ChartLines = memo(
           name={name}
           legendType={showLegend === false ? 'none' : undefined}
           strokeDasharray="0"
-          connectNulls={spanningKeys?.has(dataKey) ?? false}
+          connectNulls={false}
           hide={hiddenSeries?.has(dataKey)}
           isAnimationActive={historicalAnimationActive}
           animationDuration={animationDuration}
@@ -360,7 +352,7 @@ export const ChartLines = memo(
             activeDot={activeDotForecast(color)}
             name={`${name || `${id}`}`}
             legendType={showLegend === false ? 'none' : undefined}
-            connectNulls={spanningKeys?.has(dataKey) ?? false}
+            connectNulls={false}
             hide={hiddenSeries?.has(dataKey)}
             isAnimationActive={forecastAnimationActive}
             animationDuration={animationDuration}

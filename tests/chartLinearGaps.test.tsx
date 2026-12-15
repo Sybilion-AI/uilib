@@ -165,7 +165,7 @@ describe('BaseChartWrapper: missing rows and smooth', () => {
     expect(pieces(lineIn(container, '#101010'))).toBe(2);
   });
 
-  it('draws a quarterly line across a monthly chart when it misses no quarter', () => {
+  it('never draws a line that looks quarterly across the months it has no value for', () => {
     const { container } = lineChart({
       chartData: [0, 1, 2, 3, 4, 5, 6].map(i => ({
         date: month(i),
@@ -175,7 +175,13 @@ describe('BaseChartWrapper: missing rows and smooth', () => {
       historicalLineColor: '#101010',
       forecastData: [{ id: 1, name: 'Q', color: '#202020' }],
     });
-    expect(pieces(lineIn(container, '#202020'))).toBe(1);
+    // January, April and July each alone: three points, no segment between.
+    const d = lineIn(container, '#202020');
+    expect(pieces(d)).toBe(3);
+    expect(d).not.toMatch(/L/);
+    expect(
+      container.querySelectorAll('circle[r="3"][fill="#202020"]').length,
+    ).toBe(3);
   });
 
   it('curves the lines only with smooth', () => {
