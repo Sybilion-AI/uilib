@@ -40,7 +40,7 @@ export function stackTotal(
   // Rounded off float noise (0.1 + 0.2), which would print as a long value.
   return on === undefined
     ? undefined
-    : { on, total: Number(total.toPrecision(12)) };
+    : { on, total: Number(total.toPrecision(15)) };
 }
 
 /**
