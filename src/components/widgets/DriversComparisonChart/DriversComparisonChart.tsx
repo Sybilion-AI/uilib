@@ -289,6 +289,9 @@ export function DriversComparisonChart({
                 chartRenderId="drivers-comparison"
                 disableLineDrawAnimation
                 disableHistoricalAnimation
+                // Drivers are their own series, not forecasts of the target:
+                // never start a driver line on the target's value.
+                disableForecastHistoricalBridge
                 disableTimeRangeSelector
                 enableTimeRangeBrush
                 chartContainerClassName={S.chartContainer}
