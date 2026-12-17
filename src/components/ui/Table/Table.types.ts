@@ -16,3 +16,4 @@ export interface TableRowProps extends ComponentProps<'tr'> {}
 export interface TableHeadProps extends ComponentProps<'th'> {}
 export interface TableCellProps extends ComponentProps<'td'> {}
 export interface TableCaptionProps extends ComponentProps<'caption'> {}
+export interface TableCellValueProps extends ComponentProps<'div'> {}

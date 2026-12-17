@@ -8,7 +8,7 @@ import {
   type ForecastItemData,
   getForecastColor,
 } from '#uilib/components/ui/ChartAreaInteractive/ChartLines';
-import { PageXScroll } from '#uilib/components/ui/Page';
+import { PageXScroll } from '#uilib/components/ui/Page/PageXScroll/PageXScroll';
 import {
   Table,
   TableBody,

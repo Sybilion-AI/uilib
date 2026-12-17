@@ -137,6 +137,12 @@
 
   color var(--muted-foreground)
 
+  // An icon alone in an inline wrapper (a tooltip trigger) sits on the text
+  // baseline, so the line's descender space pushes it above the label's
+  // centre. As a block it is exactly as tall as its wrapper and centres.
+  > span > svg:only-child
+    display block
+
 // Export mode (ENG-2798): under `data-pdf-export` (a screenshot export) and
 // in print, cells wrap between words, so a wide table fits the page instead
 // of being cut at its right edge. `break-word`, not `anywhere`: a number is
