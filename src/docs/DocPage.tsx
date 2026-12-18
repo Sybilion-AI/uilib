@@ -15,7 +15,9 @@ export function DocPage() {
 
   return (
     <Suspense fallback={<div className={S.loading}>Loading…</div>}>
-      <Comp />
+      <div className={S.page}>
+        <Comp />
+      </div>
     </Suspense>
   );
 }

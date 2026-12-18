@@ -49,6 +49,12 @@
   min-height 0
   min-width 0
 
+// Docs-shell body is user-select none; example pages opt back in so text
+// can be copied. Components that set user-select none keep it.
+.page
+  display contents
+  user-select text
+
 .loading
   padding var(--p-8)
   color var(--muted-foreground)
