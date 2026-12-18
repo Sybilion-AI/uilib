@@ -8,7 +8,7 @@ import {
   type ForecastItemData,
   getForecastColor,
 } from '#uilib/components/ui/ChartAreaInteractive/ChartLines';
-import { PageXScroll } from '#uilib/components/ui/Page';
+import { PageXScroll } from '#uilib/components/ui/Page/PageXScroll/PageXScroll';
 import {
   Table,
   TableBody,
@@ -289,6 +289,9 @@ export function DriversComparisonChart({
                 chartRenderId="drivers-comparison"
                 disableLineDrawAnimation
                 disableHistoricalAnimation
+                // Drivers are their own series, not forecasts of the target:
+                // never start a driver line on the target's value.
+                disableForecastHistoricalBridge
                 disableTimeRangeSelector
                 enableTimeRangeBrush
                 chartContainerClassName={S.chartContainer}

@@ -3,7 +3,7 @@ import cn from 'classnames';
 import S from './Table.styl';
 import type {
   TableBodyProps,
-  TableCaptionProps,
+  TableCellValueProps,
   TableCellProps,
   TableFooterProps,
   TableHeadProps,
@@ -94,10 +94,12 @@ function TableCell({ className, ...props }: TableCellProps) {
   );
 }
 
-function TableCellValue({ className, ...props }: TableCaptionProps) {
+// A div, not a <caption>: a caption inside a <th> or <td> is invalid HTML and
+// React reports it as a hydration error.
+function TableCellValue({ className, ...props }: TableCellValueProps) {
   return (
-    <caption
-      data-slot="table-caption"
+    <div
+      data-slot="table-cell-value"
       className={cn(S.cellValue, className)}
       {...props}
     />

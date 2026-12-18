@@ -26,7 +26,7 @@ import {
 
 import { Button } from '#uilib/components/ui/Button';
 import { FORECAST_LINE_COLORS } from '#uilib/components/ui/ChartAreaInteractive/ChartLines';
-import { PageXScroll } from '#uilib/components/ui/Page';
+import { PageXScroll } from '#uilib/components/ui/Page/PageXScroll/PageXScroll';
 import S from './PerformanceChart.styl';
 import cn from 'classnames';
 
