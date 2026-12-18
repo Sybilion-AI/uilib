@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.9.8](https://github.com/Sybilion-AI/uilib/compare/v1.9.7...v1.9.8) (2026-12-18)
+
+
+### Bug Fixes
+
+* **Table:** centre header info icons; DriversComparisonChart builds in Next.js (ENG-2729) ([#49](https://github.com/Sybilion-AI/uilib/issues/49)) ([d737587](https://github.com/Sybilion-AI/uilib/commit/d7375871e6629ec5c7ab07cd397e5c1b9b62fcb0))
+
 ### [1.9.7](https://github.com/Sybilion-AI/uilib/compare/v1.9.6...v1.9.7) (2026-12-15)
 
 
