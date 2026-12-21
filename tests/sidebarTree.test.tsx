@@ -74,7 +74,7 @@ describe('SidebarTree', () => {
   });
 
   it('highlights the open leaf and keeps its branch unfolded', () => {
-    render(<SidebarTree nodes={tree('Doc 5')} />);
+    const { rerender } = render(<SidebarTree nodes={tree('Doc 5')} />);
     const open = screen.getByRole('link', { name: 'Doc 5' });
     expect(open).toHaveAttribute('aria-current', 'page');
     expect(open).toHaveAttribute('data-active', 'true');
@@ -82,6 +82,12 @@ describe('SidebarTree', () => {
     expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(4);
     fireEvent.click(branch('Documents'));
     expect(branch('Documents')).toHaveAttribute('aria-expanded', 'true');
+    // Reports unfolds by default: a click while it holds the open row must
+    // not store a hidden fold that shows once the open row moves away.
+    rerender(<SidebarTree nodes={tree('Report A')} />);
+    fireEvent.click(branch('Reports'));
+    rerender(<SidebarTree nodes={tree()} />);
+    expect(branch('Reports')).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('expandAll unfolds every branch with every row', () => {

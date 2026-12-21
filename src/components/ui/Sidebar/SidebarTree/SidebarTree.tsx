@@ -174,7 +174,11 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
         icon={node.icon}
         className={S.branch}
         aria-label={`${node.label}, ${count}`}
-        onClick={() => setFolded(open)}
+        onClick={() => {
+          // Forced open (holds the open row, or expandAll): a click would
+          // only store a fold the person never sees, so ignore it.
+          if (!locked && !props.expandAll) setFolded(open);
+        }}
         addon={<span className={S.count}>{count}</span>}
       >
         {node.label}
