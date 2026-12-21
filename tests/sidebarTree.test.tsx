@@ -91,6 +91,32 @@ describe('SidebarTree', () => {
     expect(branch('Reports')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('focuses the first revealed row when the open row is past the limit', () => {
+    render(<SidebarTree nodes={tree('Doc 5')} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+    expect(screen.getByRole('link', { name: 'Doc 4' })).toHaveFocus();
+  });
+
+  it('leaves empty sub-branches out of counts and Show more', () => {
+    const empty = (id: string) => ({ id, label: id, children: [] });
+    render(
+      <SidebarTree
+        nodes={[
+          {
+            id: 'g',
+            label: 'Group',
+            defaultExpanded: true,
+            children: [empty('e1'), leaf('A'), empty('e2'), leaf('B')],
+          },
+          { id: 'h', label: 'Hollow', children: [empty('e3')] },
+        ]}
+      />,
+    );
+    expect(branch('Group')).toHaveAccessibleName('Group, 2');
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Hollow/ })).toBeNull();
+  });
+
   it('expandAll unfolds every branch with every row', () => {
     render(<SidebarTree nodes={tree()} expandAll />);
     expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(5);

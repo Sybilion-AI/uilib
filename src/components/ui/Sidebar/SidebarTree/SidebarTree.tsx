@@ -65,12 +65,18 @@ function holdsActive(node: SidebarTreeNode): boolean {
   return node.active === true || (node.children ?? []).some(holdsActive);
 }
 
+/** The rows that are drawn: a branch with no drawable rows is left out. */
+function drawn(nodes: SidebarTreeNode[]): SidebarTreeNode[] {
+  return nodes.filter(n => !n.children || drawn(n.children).length > 0);
+}
+
 /** The rows a branch shows: the first `limit`, plus any that hold the open item. */
 export function sidebarTreeShown(
-  nodes: SidebarTreeNode[],
+  allNodes: SidebarTreeNode[],
   limit: number,
   all: boolean,
 ): { shown: SidebarTreeNode[]; more: number } {
+  const nodes = drawn(allNodes);
   if (all || limit <= 0 || nodes.length <= limit) {
     return { shown: nodes, more: 0 };
   }
@@ -117,11 +123,9 @@ type Shared = Required<
 function Rows({ nodes, ...props }: Shared & { nodes: SidebarTreeNode[] }) {
   return (
     <>
-      {nodes.map(node =>
+      {drawn(nodes).map(node =>
         node.children ? (
-          node.children.length > 0 ? (
-            <Branch key={node.id} node={node} {...props} />
-          ) : null
+          <Branch key={node.id} node={node} {...props} />
         ) : (
           <Leaf key={node.id} node={node} {...props} />
         ),
@@ -167,7 +171,7 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
     const row = r?.list.children[r.index];
     row?.querySelector<HTMLElement>('a, button')?.focus();
   }, [all]);
-  const rows = node.children ?? [];
+  const rows = drawn(node.children ?? []);
   const locked = holdsActive(node);
   const open =
     props.expandAll ||
@@ -209,7 +213,8 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
                 className={S.more}
                 onClick={e => {
                   const list = e.currentTarget.closest('ul');
-                  if (list) revealed.current = { list, index: shown.length };
+                  const index = rows.findIndex(r => !shown.includes(r));
+                  if (list) revealed.current = { list, index };
                   setAll(true);
                 }}
               >
