@@ -1,5 +1,11 @@
 import cn from 'classnames';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { Button } from '#uilib/components/ui/Button';
 
@@ -153,6 +159,14 @@ function Leaf({
 function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
   const [folded, setFolded] = useState<boolean | null>(null);
   const [all, setAll] = useState(false);
+  // "Show N more" unmounts itself: move focus to the first row it revealed.
+  const revealed = useRef<{ list: Element; index: number } | null>(null);
+  useEffect(() => {
+    const r = revealed.current;
+    revealed.current = null;
+    const row = r?.list.children[r.index];
+    row?.querySelector<HTMLElement>('a, button')?.focus();
+  }, [all]);
   const rows = node.children ?? [];
   const locked = holdsActive(node);
   const open =
@@ -193,7 +207,11 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
                 variant="ghost"
                 size="sm"
                 className={S.more}
-                onClick={() => setAll(true)}
+                onClick={e => {
+                  const list = e.currentTarget.closest('ul');
+                  if (list) revealed.current = { list, index: shown.length };
+                  setAll(true);
+                }}
               >
                 Show {more} more
               </Button>

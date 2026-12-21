@@ -67,6 +67,7 @@ describe('SidebarTree', () => {
     expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
     expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(5);
+    expect(screen.getByRole('link', { name: 'Doc 4' })).toHaveFocus();
     fireEvent.click(branch('Reports'));
     expect(
       screen.queryByRole('link', { name: 'Report A' }),
