@@ -1,0 +1,29 @@
+SidebarTree is a foldable tree of sidebar rows: a leaf is a link, a branch is a fold button with its label, an icon and a count. A long branch shows a few rows and "Show N more". The open leaf (`active`) is highlighted, never hidden behind "Show N more", and keeps every branch above it unfolded.
+
+## When to use
+
+- Under a sidebar item that holds its own items, such as a chat with its reports, datasets, documents and recommendations.
+- When the items fall into a few kinds that are worth folding apart, each with a count.
+
+## When not to use
+
+- For a flat list with no kinds; render `SidebarMenuItem` rows instead.
+- For grouped datasets with their own grouping keys; use `SidebarDatasetsItemsGrouped`.
+- Inside page content; it is drawn for the sidebar's surface.
+
+## Do
+
+- Pass the router's link through `renderLink` so leaves navigate without a reload.
+- Mark the open item with `active`, so it shows and its branches stay unfolded.
+- Give the branch the icon and leave its leaves without one, so their labels line up under the branch's label.
+- Set `expandAll` while a search is on, so every match shows.
+- Leave a branch with no rows out, or pass it with `children: []` (it is not drawn).
+
+## Host provides
+
+- `nodes`: `{ id, label, icon?, href? | children?, count?, defaultExpanded?, active? }[]`
+- Optional `limit` (default 3; 0 shows all), `renderLink`, `onNavigate`, `expandAll`, `aria-label`
+
+## Empty/loading
+
+- No nodes draws an empty list; the host shows its own loading line.

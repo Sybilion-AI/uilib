@@ -1,0 +1,225 @@
+import cn from 'classnames';
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import { SidebarMenuButton } from '../SidebarMenuButton/SidebarMenuButton';
+import {
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+} from '../SidebarMenuSub/SidebarMenuSub';
+import S from './SidebarTree.styl';
+
+export type SidebarTreeNode = {
+  /** Unique among its siblings. */
+  id: string;
+  label: string;
+  icon?: ReactNode;
+  /** A leaf: the address it opens. */
+  href?: string;
+  /** A branch: its rows. A branch with none is left out. */
+  children?: SidebarTreeNode[];
+  /** A branch: the number shown beside its label (defaults to its rows). */
+  count?: number;
+  /** A branch: unfolded until the person folds it. */
+  defaultExpanded?: boolean;
+  /** A leaf: the open item. It is highlighted, never hidden behind
+   * "Show N more", and every branch above it stays unfolded. */
+  active?: boolean;
+};
+
+export type SidebarTreeLinkProps = {
+  href: string;
+  className?: string;
+  title?: string;
+  'aria-current'?: 'page';
+  onClick?: () => void;
+  children: ReactNode;
+};
+
+export type SidebarTreeProps = {
+  nodes: SidebarTreeNode[];
+  /** Rows a branch shows before "Show N more"; 0 shows all. Default 3. */
+  limit?: number;
+  /** The link a leaf renders (a router's Link); a plain `<a>` by default. */
+  renderLink?: (props: SidebarTreeLinkProps) => ReactElement;
+  /** A leaf was followed. */
+  onNavigate?: (node: SidebarTreeNode) => void;
+  /** Unfold every branch and show every row (a search is on). */
+  expandAll?: boolean;
+  'aria-label'?: string;
+  className?: string;
+};
+
+const defaultLink = ({ children, ...props }: SidebarTreeLinkProps) => (
+  <a {...props}>{children}</a>
+);
+
+function holdsActive(node: SidebarTreeNode): boolean {
+  return node.active === true || (node.children ?? []).some(holdsActive);
+}
+
+/** The rows that are drawn: a branch with no drawable rows is left out. */
+function drawn(nodes: SidebarTreeNode[]): SidebarTreeNode[] {
+  return nodes.filter(n => !n.children || drawn(n.children).length > 0);
+}
+
+/** The rows a branch shows: the first `limit`, plus any that hold the open item. */
+export function sidebarTreeShown(
+  allNodes: SidebarTreeNode[],
+  limit: number,
+  all: boolean,
+): { shown: SidebarTreeNode[]; more: number } {
+  const nodes = drawn(allNodes);
+  if (all || limit <= 0 || nodes.length <= limit) {
+    return { shown: nodes, more: 0 };
+  }
+  const shown = nodes.filter((n, i) => i < limit || holdsActive(n));
+  return { shown, more: nodes.length - shown.length };
+}
+
+/**
+ * A foldable tree for the sidebar, built from SidebarMenuSub rows: a leaf is a
+ * link, a branch a fold button with its count. A long branch shows `limit`
+ * rows and "Show N more". The open leaf is highlighted and keeps its branches
+ * unfolded.
+ */
+export function SidebarTree({
+  nodes,
+  limit = 3,
+  renderLink = defaultLink,
+  onNavigate,
+  expandAll = false,
+  className,
+  ...rest
+}: SidebarTreeProps) {
+  return (
+    <SidebarMenuSub
+      className={cn(S.tree, className)}
+      aria-label={rest['aria-label']}
+    >
+      <Rows
+        nodes={nodes}
+        limit={limit}
+        renderLink={renderLink}
+        onNavigate={onNavigate}
+        expandAll={expandAll}
+      />
+    </SidebarMenuSub>
+  );
+}
+
+type Shared = Required<
+  Pick<SidebarTreeProps, 'limit' | 'renderLink' | 'expandAll'>
+> &
+  Pick<SidebarTreeProps, 'onNavigate'>;
+
+function Rows({ nodes, ...props }: Shared & { nodes: SidebarTreeNode[] }) {
+  return (
+    <>
+      {drawn(nodes).map(node =>
+        node.children ? (
+          <Branch key={node.id} node={node} {...props} />
+        ) : (
+          <Leaf key={node.id} node={node} {...props} />
+        ),
+      )}
+    </>
+  );
+}
+
+function Leaf({
+  node,
+  renderLink,
+  onNavigate,
+}: Shared & { node: SidebarTreeNode }) {
+  const active = node.active === true;
+  return (
+    <SidebarMenuSubItem>
+      <SidebarMenuButton
+        asChild
+        isActive={active}
+        icon={node.icon}
+        className={S.row}
+      >
+        {renderLink({
+          href: node.href ?? '#',
+          title: node.label,
+          'aria-current': active ? 'page' : undefined,
+          onClick: () => onNavigate?.(node),
+          children: <span className={S.label}>{node.label}</span>,
+        })}
+      </SidebarMenuButton>
+    </SidebarMenuSubItem>
+  );
+}
+
+function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
+  const [folded, setFolded] = useState<boolean | null>(null);
+  const [all, setAll] = useState(false);
+  // "Show N more" unmounts itself: move focus to the first row it revealed.
+  const revealed = useRef<{ list: Element; index: number } | null>(null);
+  useEffect(() => {
+    const r = revealed.current;
+    revealed.current = null;
+    const row = r?.list.children[r.index];
+    row?.querySelector<HTMLElement>('a, button')?.focus();
+  }, [all]);
+  const rows = drawn(node.children ?? []);
+  const locked = holdsActive(node);
+  const open =
+    props.expandAll ||
+    locked ||
+    (folded === null ? !!node.defaultExpanded : !folded);
+  const count = node.count ?? rows.length;
+  const { shown, more } = sidebarTreeShown(
+    rows,
+    props.limit,
+    all || props.expandAll,
+  );
+  return (
+    <SidebarMenuSubItem>
+      <SidebarMenuButton
+        type="button"
+        hasSubItems
+        isExpanded={open}
+        icon={node.icon}
+        className={S.row}
+        aria-label={`${node.label}, ${count}`}
+        onClick={() => {
+          // Forced open (holds the open row, or expandAll): a click would
+          // only store a fold the person never sees, so ignore it.
+          if (!locked && !props.expandAll) setFolded(open);
+        }}
+        addon={<span className={S.count}>{count}</span>}
+      >
+        {node.label}
+      </SidebarMenuButton>
+      {open ? (
+        <SidebarMenuSub>
+          <Rows nodes={shown} {...props} />
+          {more > 0 ? (
+            <SidebarMenuSubItem>
+              <SidebarMenuButton
+                type="button"
+                className={cn(S.row, S.more)}
+                onClick={e => {
+                  const list = e.currentTarget.closest('ul');
+                  const index = rows.findIndex(r => !shown.includes(r));
+                  if (list) revealed.current = { list, index };
+                  setAll(true);
+                }}
+              >
+                Show {more} more
+              </SidebarMenuButton>
+            </SidebarMenuSubItem>
+          ) : null}
+        </SidebarMenuSub>
+      ) : null}
+    </SidebarMenuSubItem>
+  );
+}

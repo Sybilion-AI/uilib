@@ -14,3 +14,4 @@ TextWithDeferTooltip shows the full value in a tooltip, but only when the text a
 
 - Use overTrigger to position the tooltip directly over the truncated text, which reads like the text expanding in place.
 - With overTrigger, put it inside a link or button row freely: the tooltip lets pointer events through, so a click on it reaches the row.
+- In a sidebar row, use `side="right"`, `delay={300}` and `outsideOf` (a selector of the row) so the tooltip opens after a short rest, beside the sidebar, without covering the row. Beside the text it takes the width it needs (cap it with `maxWidth`).

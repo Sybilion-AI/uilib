@@ -1,26 +1,29 @@
 @import '../../../../lib/theme.styl';
 
+// A level moves in by one grid step (a 16px icon and its 8px gap), so its
+// content starts under the label of the row above it, and its rows start 8px
+// before their content. The line runs down from the middle of that row's icon.
 .sidebarMenuSub
   position relative
   display flex
   flex-direction column
-  gap var(--p-1)
+  gap 1px
 
   min-width 0
   padding 0
-  padding-top var(--p-1)
-  margin-left 0
-  margin-right 0
+  padding-top 1px
+  margin 0 0 0 24px
   list-style none
 
   border-color var(--sidebar-border)
-  transform translateX(1px)
   border-left none
 
   &::before
     content ''
     position absolute
-    left var(--p-5)
+    // 24px back to the row above, then its 8px padding, half its icon, less
+    // half the line.
+    left -8.5px
     top 0
     bottom 0
     width 1px
@@ -33,7 +36,6 @@
 .sidebarMenuSubItem
   position relative
   min-width 0
-  margin-left var(--p-4)
 
   a:hover
     text-decoration: none;

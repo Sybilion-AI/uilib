@@ -1,0 +1,151 @@
+import {
+  SidebarTree,
+  type SidebarTreeNode,
+  sidebarTreeShown,
+} from '#uilib/components/ui/Sidebar/Sidebar';
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+
+// SidebarMenuButton cuts its label with a ResizeObserver; jsdom has none.
+class ResizeObserverMock {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  Object.assign(globalThis, { ResizeObserver: ResizeObserverMock });
+});
+
+const leaf = (id: string, active = false): SidebarTreeNode => ({
+  id,
+  label: id,
+  href: `/x/${id}`,
+  active,
+});
+
+function tree(activeId: string | null = null): SidebarTreeNode[] {
+  return [
+    leaf('Chat', activeId === 'Chat'),
+    {
+      id: 'reports',
+      label: 'Reports',
+      defaultExpanded: true,
+      children: [leaf('Report A', activeId === 'Report A')],
+    },
+    {
+      id: 'documents',
+      label: 'Documents',
+      children: ['Doc 1', 'Doc 2', 'Doc 3', 'Doc 4', 'Doc 5'].map(id =>
+        leaf(id, activeId === id),
+      ),
+    },
+    { id: 'datasets', label: 'Datasets', children: [] },
+  ];
+}
+
+const branch = (label: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${label},`) });
+
+describe('SidebarTree', () => {
+  it('draws leaves as links and branches with their counts', () => {
+    render(<SidebarTree nodes={tree()} aria-label="Chat and items" />);
+    expect(screen.getByRole('link', { name: 'Chat' })).toHaveAttribute(
+      'href',
+      '/x/Chat',
+    );
+    expect(branch('Reports')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Report A' })).toBeInTheDocument();
+    expect(branch('Documents')).toHaveAccessibleName('Documents, 5');
+    expect(branch('Documents')).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Datasets')).not.toBeInTheDocument();
+  });
+
+  it('folds and unfolds a branch, then shows more', () => {
+    render(<SidebarTree nodes={tree()} />);
+    fireEvent.click(branch('Documents'));
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(5);
+    expect(screen.getByRole('link', { name: 'Doc 4' })).toHaveFocus();
+    fireEvent.click(branch('Reports'));
+    expect(
+      screen.queryByRole('link', { name: 'Report A' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('highlights the open leaf and keeps its branch unfolded', () => {
+    const { rerender } = render(<SidebarTree nodes={tree('Doc 5')} />);
+    const open = screen.getByRole('link', { name: 'Doc 5' });
+    expect(open).toHaveAttribute('aria-current', 'page');
+    expect(open).toHaveAttribute('data-active', 'true');
+    expect(branch('Documents')).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(4);
+    fireEvent.click(branch('Documents'));
+    expect(branch('Documents')).toHaveAttribute('aria-expanded', 'true');
+    // Reports unfolds by default: a click while it holds the open row must
+    // not store a hidden fold that shows once the open row moves away.
+    rerender(<SidebarTree nodes={tree('Report A')} />);
+    fireEvent.click(branch('Reports'));
+    rerender(<SidebarTree nodes={tree()} />);
+    expect(branch('Reports')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('focuses the first revealed row when the open row is past the limit', () => {
+    render(<SidebarTree nodes={tree('Doc 5')} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 more' }));
+    expect(screen.getByRole('link', { name: 'Doc 4' })).toHaveFocus();
+  });
+
+  it('leaves empty sub-branches out of counts and Show more', () => {
+    const empty = (id: string) => ({ id, label: id, children: [] });
+    render(
+      <SidebarTree
+        nodes={[
+          {
+            id: 'g',
+            label: 'Group',
+            defaultExpanded: true,
+            children: [empty('e1'), leaf('A'), empty('e2'), leaf('B')],
+          },
+          { id: 'h', label: 'Hollow', children: [empty('e3')] },
+        ]}
+      />,
+    );
+    expect(branch('Group')).toHaveAccessibleName('Group, 2');
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Hollow/ })).toBeNull();
+  });
+
+  it('expandAll unfolds every branch with every row', () => {
+    render(<SidebarTree nodes={tree()} expandAll />);
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(5);
+  });
+
+  it('renders links through renderLink and reports a followed leaf', () => {
+    const followed: string[] = [];
+    render(
+      <SidebarTree
+        nodes={tree()}
+        onNavigate={n => followed.push(n.id)}
+        renderLink={({ children, ...props }) => (
+          <a data-router="" {...props}>
+            {children}
+          </a>
+        )}
+      />,
+    );
+    const chat = screen.getByRole('link', { name: 'Chat' });
+    expect(chat).toHaveAttribute('data-router', '');
+    fireEvent.click(chat);
+    expect(followed).toEqual(['Chat']);
+  });
+
+  it('sidebarTreeShown keeps rows that hold the open item', () => {
+    const rows = ['a', 'b', 'c', 'd', 'e'].map(id => leaf(id, id === 'e'));
+    const { shown, more } = sidebarTreeShown(rows, 3, false);
+    expect(shown.map(r => r.id)).toEqual(['a', 'b', 'c', 'e']);
+    expect(more).toBe(1);
+    expect(sidebarTreeShown(rows, 0, false).more).toBe(0);
+  });
+});

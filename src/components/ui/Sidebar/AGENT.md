@@ -12,4 +12,5 @@ Sidebar provides the primitives for building application navigation rails: Sideb
 
 ## Do
 
+- Leave row heights and indents alone: every row is at least 32px, 1px apart, and each SidebarMenuSub level moves in by one 24px step (a 16px icon and its gap).
 - Mark the current route's item with isActive so users can orient themselves.

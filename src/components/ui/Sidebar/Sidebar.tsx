@@ -29,3 +29,10 @@ export {
   SidebarMenuSubItem,
 } from './SidebarMenuSub/SidebarMenuSub';
 export { SidebarMenuSubButton } from './SidebarMenuSubButton/SidebarMenuSubButton';
+export {
+  SidebarTree,
+  sidebarTreeShown,
+  type SidebarTreeLinkProps,
+  type SidebarTreeNode,
+  type SidebarTreeProps,
+} from './SidebarTree/SidebarTree';

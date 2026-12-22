@@ -14,8 +14,12 @@
   justify-content  flex-start
   gap var(--p-2)
   overflow hidden
+  // Every row is the same compact height, whatever its size prop.
+  height auto
+  min-height var(--p-8)
   border-radius var(--p-3)
-  padding var(--p-6) var(--p-3)
+  padding var(--p-1) var(--p-2)
+  line-height 1.35
   text-align left
   outline none
   cursor pointer
@@ -51,17 +55,17 @@
     height 2rem !important
     padding 0.5rem !important
 
+  // Icon 16px and gap 8px: one 24px grid step, the indent of the next level.
   & > svg
-    width var(--p-5)
-    height var(--p-5)
+    width var(--p-4)
+    height var(--p-4)
     flex-shrink 0
 
   &.size-sm
-    height 1.75rem
+    // size hook for API parity
   &.size-md
-    height var(--p-12)
+    // size hook for API parity
   &.size-lg
-    height 3rem
     &[data-collapsible="icon"]
       padding 0 !important
 
@@ -91,8 +95,8 @@
     transform rotate(90deg)
 
   & > svg
-    width var(--p-5)
-    height var(--p-5)
+    width var(--p-4)
+    height var(--p-4)
 
 .sidebarMenuButtonCta
   display flex

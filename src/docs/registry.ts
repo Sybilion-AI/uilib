@@ -526,6 +526,12 @@ export const DOC_REGISTRY: DocEntry[] = [
     load: () => import('./pages/SidebarDatasetsItemsGroupedPage'),
   },
   {
+    slug: 'sidebar-tree',
+    title: 'SidebarTree',
+    section: 'Layout',
+    load: () => import('./pages/SidebarTreePage'),
+  },
+  {
     slug: 'skeleton',
     title: 'Skeleton',
     section: 'Feedback',
