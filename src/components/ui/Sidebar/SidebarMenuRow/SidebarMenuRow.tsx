@@ -13,28 +13,29 @@ export type SidebarMenuRowProps = ComponentProps<'div'> & {
   /** The chevron was pressed. Without it the row has no chevron, and its
    * content keeps its place in line with the rows that have one. */
   onToggle?: () => void;
-  /** `start` (default): before the content, for the top row of a tree.
-   * `end`: where a SidebarMenuButton's own chevron is, so its icon stays in
-   * line with the rows next to it. */
+  /** `end` (default): after the content, where a SidebarMenuButton's own
+   * chevron is, so every row of a tree, its top row too, folds from the right.
+   * `start`: before the content. */
   toggleAt?: 'start' | 'end';
   /** What the chevron folds, for its label: "Fold {name}". */
   name?: string;
   /** A trailing control, such as a More menu's trigger: shown on hover or
-   * focus and while its menu is open; always on touch. */
+   * focus and while its menu is open; always on touch. With the chevron at
+   * the end, it sits just before the chevron. */
   action?: ReactNode;
 };
 
 /**
- * A sidebar row that is a page and also holds rows of its own: a chevron that
- * only folds, the row's own link (`SidebarMenuButton asChild`) and an optional
- * action. The rows under it go in a SidebarMenuSub next to it, whose line runs
+ * A sidebar row that is a page and also holds rows of its own: the row's own
+ * link (`SidebarMenuButton asChild`), a chevron after it that only folds, and
+ * an optional action. The rows under it go in a SidebarMenuSub next to it, whose line runs
  * down from the row's first icon.
  */
 export function SidebarMenuRow({
   isActive = false,
   isExpanded = false,
   onToggle,
-  toggleAt = 'start',
+  toggleAt = 'end',
   name,
   action,
   className,
@@ -71,8 +72,10 @@ export function SidebarMenuRow({
     >
       {end ? null : toggle}
       {children}
-      {end ? toggle : null}
+      {/* At the end, the chevron stays last, in line with the chevrons of the
+          rows under it; the action shows before it. */}
       {action != null ? <span className={S.action}>{action}</span> : null}
+      {end ? toggle : null}
     </div>
   );
 }
