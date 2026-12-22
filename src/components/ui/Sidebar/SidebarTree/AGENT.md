@@ -15,6 +15,7 @@ SidebarTree is a foldable tree of sidebar rows: a leaf is a link, a branch is a 
 
 - Pass the router's link through `renderLink` so leaves navigate without a reload.
 - Mark the open item with `active`, so it shows and its branches stay unfolded.
+- Give the branch the icon and leave its leaves without one, so their labels line up under the branch's label.
 - Set `expandAll` while a search is on, so every match shows.
 - Leave a branch with no rows out, or pass it with `children: []` (it is not drawn).
 

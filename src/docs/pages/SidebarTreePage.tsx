@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Input } from '#uilib/components/ui/Input';
 import { PageContentSection } from '#uilib/components/ui/Page';
 import {
+  SidebarMenuButton,
   SidebarTree,
   type SidebarTreeNode,
 } from '#uilib/components/ui/Sidebar/Sidebar';
@@ -13,13 +14,14 @@ import {
   FileText,
   Lightbulb,
   MessageSquare,
+  TrendingUp,
 } from 'lucide-react';
 
 import { AppPageHeader } from '../components/AppPageHeader/AppPageHeader';
 import { DocsGuidance } from '../components/DocsGuidance/DocsGuidance';
 import { DocsHeaderActions } from '../docsHeaderActions';
 
-const icon = { size: 15, strokeWidth: 1.5 } as const;
+const icon = { size: 16, strokeWidth: 1.5 } as const;
 
 // Invented items of one chat: its reports, datasets, documents and recommendations.
 const ITEMS: Record<string, string[]> = {
@@ -55,20 +57,20 @@ function nodes(activeId: string, query: string): SidebarTreeNode[] {
       icon: <MessageSquare {...icon} />,
       active: activeId === 'chat',
     },
-    ...GROUPS.map(g => ({
+    // The icon says the kind once, on the branch; its rows line up with its label.
+    ...GROUPS.map(({ icon: Icon, ...g }) => ({
       id: g.id,
       label: g.label,
+      icon: <Icon {...icon} />,
       defaultExpanded: g.open,
       children: ITEMS[g.id]
         .filter(name => name.toLowerCase().includes(q))
         .map(name => {
-          const Icon = g.icon;
           const id = `${g.id}:${name}`;
           return {
             id,
             label: name,
             href: `#${encodeURIComponent(id)}`,
-            icon: <Icon {...icon} />,
             active: activeId === id,
           };
         }),
@@ -100,14 +102,19 @@ export default function SidebarTreePage() {
             borderRadius: 'var(--p-4)',
           }}
         >
-          <Input
-            size="sm"
-            type="search"
-            placeholder="Search items"
-            aria-label="Search items"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
+          <div style={{ marginBottom: 'var(--p-2)' }}>
+            <Input
+              size="sm"
+              type="search"
+              placeholder="Search items"
+              aria-label="Search items"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+          </div>
+          <SidebarMenuButton type="button" icon={<TrendingUp {...icon} />}>
+            Steel price
+          </SidebarMenuButton>
           <SidebarTree
             aria-label="Steel price: chat and items"
             nodes={nodes(activeId, query)}

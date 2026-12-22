@@ -1,23 +1,18 @@
 @import '../../../../lib/theme.styl';
 
 // SidebarTree: only what SidebarMenuSub and SidebarMenuButton leave open.
-.tree
-  padding-top 0
-
-.rows
-  padding-top 0
-
 .row
   font-size 0.8125rem
+  font-weight 400
 
 // SidebarMenuButton capitalises its label; an item's name is shown as written.
-.row > .label
+.row > .label,
+.more > span
   text-transform none
 
 // SidebarMenuSubItem's hover tints every row inside it; in a tree that is
 // the whole branch. Only the row under the pointer (or the open one) is tinted.
-.tree .row:not(:hover):not([data-active='true']),
-.tree .branch:not(:hover):not([data-active='true'])
+.tree .row:not(:hover):not([data-active='true'])
   background-color transparent
 
 // A linked row's label is cut on one line (asChild drops SmartTextTruncate).
@@ -28,15 +23,13 @@
   text-overflow ellipsis
   white-space nowrap
 
-.branch
-  font-size 0.75rem
-  font-weight 600
-
 .count
   flex none
   font-size 0.75rem
   font-weight 400
   color var(--muted-foreground)
 
-.more
-  margin-left var(--p-3)
+// Muted until it is itself under the pointer (SidebarMenuSubItem's hover
+// recolours every row inside it).
+.tree .more.row:not(:hover)
+  color var(--muted-foreground)

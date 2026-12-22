@@ -7,8 +7,6 @@ interface CssExports {
   'sidebarMenuButtonCta': string;
   'sidebarMenuButtonLabel': string;
   'size-lg': string;
-  'size-md': string;
-  'size-sm': string;
   'variant-outline': string;
 }
 export const cssExports: CssExports;

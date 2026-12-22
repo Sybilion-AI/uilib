@@ -7,8 +7,6 @@ import {
   useState,
 } from 'react';
 
-import { Button } from '#uilib/components/ui/Button';
-
 import { SidebarMenuButton } from '../SidebarMenuButton/SidebarMenuButton';
 import {
   SidebarMenuSub,
@@ -190,7 +188,7 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
         hasSubItems
         isExpanded={open}
         icon={node.icon}
-        className={S.branch}
+        className={S.row}
         aria-label={`${node.label}, ${count}`}
         onClick={() => {
           // Forced open (holds the open row, or expandAll): a click would
@@ -202,15 +200,13 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
         {node.label}
       </SidebarMenuButton>
       {open ? (
-        <SidebarMenuSub className={S.rows}>
+        <SidebarMenuSub>
           <Rows nodes={shown} {...props} />
           {more > 0 ? (
             <SidebarMenuSubItem>
-              <Button
+              <SidebarMenuButton
                 type="button"
-                variant="ghost"
-                size="sm"
-                className={S.more}
+                className={cn(S.row, S.more)}
                 onClick={e => {
                   const list = e.currentTarget.closest('ul');
                   const index = rows.findIndex(r => !shown.includes(r));
@@ -219,7 +215,7 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
                 }}
               >
                 Show {more} more
-              </Button>
+              </SidebarMenuButton>
             </SidebarMenuSubItem>
           ) : null}
         </SidebarMenuSub>

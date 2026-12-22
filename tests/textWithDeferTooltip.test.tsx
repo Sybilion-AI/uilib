@@ -1,6 +1,6 @@
 import { TextWithDeferTooltip } from '#uilib/components/ui/TextWithDeferTooltip';
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 // Radix sizes the arrow with ResizeObserver; jsdom has none.
 class ResizeObserverMock {
@@ -73,4 +73,44 @@ describe('TextWithDeferTooltip', () => {
       ).toBeInTheDocument();
     },
   );
+});
+
+describe('TextWithDeferTooltip delay and outside placement', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('opens only after the delay, and not when the pointer leaves first', () => {
+    jest.useFakeTimers();
+    render(
+      <TextWithDeferTooltip side="right" delay={300}>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    const content = () =>
+      document.querySelector('[data-slot="tooltip-content"]');
+
+    fireEvent.mouseEnter(text);
+    act(() => jest.advanceTimersByTime(299));
+    expect(content()).not.toBeInTheDocument();
+    act(() => jest.advanceTimersByTime(1));
+    expect(content()).toBeInTheDocument();
+  });
+
+  it('does not open when the pointer leaves before the delay', () => {
+    jest.useFakeTimers();
+    render(
+      <TextWithDeferTooltip side="right" delay={300}>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.mouseEnter(text);
+    fireEvent.mouseLeave(text);
+    act(() => jest.advanceTimersByTime(500));
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+  });
 });

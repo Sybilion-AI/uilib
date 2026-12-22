@@ -12,14 +12,14 @@
   align-items center
   gap var(--p-1)
 
-  width calc(100% - var(--p-3))
-  height var(--p-9)
+  width 100%
+  min-height var(--p-9)
   min-width 0
-  padding var(--p-2) var(--p-3)
-  margin-left var(--p-3)
+  padding var(--p-1) var(--p-3)
+  padding-left calc(var(--p-3) + var(--sidebar-indent, 0px))
+  box-sizing border-box
 
   overflow hidden
-  transform translateX(-1px)
   border-radius var(--p-3)
   color var(--sidebar-foreground)
   outline none
