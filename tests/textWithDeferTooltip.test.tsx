@@ -1,6 +1,12 @@
 import { TextWithDeferTooltip } from '#uilib/components/ui/TextWithDeferTooltip';
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 
 // Radix sizes the arrow with ResizeObserver; jsdom has none.
 class ResizeObserverMock {
@@ -100,7 +106,6 @@ describe('TextWithDeferTooltip delay and outside placement', () => {
   it.each([
     ['the pointer leaves', fireEvent.mouseLeave],
     ['a press starts', fireEvent.pointerDown],
-    ['a tap clicks', fireEvent.click],
   ])('does not open when %s before the delay', (_, end) => {
     jest.useFakeTimers();
     render(
@@ -120,11 +125,31 @@ describe('TextWithDeferTooltip delay and outside placement', () => {
     expect(text).toBeInTheDocument();
   });
 
-  it('keeps a click inside the tooltip from a link around the text', () => {
+  it('does not start the wait on touch', () => {
+    jest.useFakeTimers();
+    render(
+      <TextWithDeferTooltip side="right" delay={300}>
+        A long title that does not fit
+      </TextWithDeferTooltip>,
+    );
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    // jsdom's pointer events carry no pointerType.
+    const enter = createEvent.pointerOver(text);
+    Object.defineProperty(enter, 'pointerType', { value: 'touch' });
+    fireEvent(text, enter);
+    fireEvent.mouseEnter(text);
+    act(() => jest.advanceTimersByTime(500));
+    expect(
+      document.querySelector('[data-slot="tooltip-content"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps a click inside an outside tooltip from the row', () => {
     const onClick = jest.fn();
     render(
       <a href="#x" onClick={onClick}>
-        <TextWithDeferTooltip side="right">
+        <TextWithDeferTooltip side="right" outsideOf="a">
           A long title that does not fit
         </TextWithDeferTooltip>
       </a>,

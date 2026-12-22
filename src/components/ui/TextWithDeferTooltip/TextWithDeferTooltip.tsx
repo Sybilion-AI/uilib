@@ -30,6 +30,7 @@ function TextWithDeferTooltip({
   const [offset, setOffset] = useState(sideOffset);
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touch = useRef(false);
   const clearTimer = () => {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
@@ -98,13 +99,18 @@ function TextWithDeferTooltip({
     <div
       ref={ref}
       className={className}
-      onMouseEnter={() => handleOpenChange(true)}
+      onPointerEnter={e => {
+        touch.current = e.pointerType === 'touch';
+      }}
+      onMouseEnter={() => {
+        // A tap is a click, not a rest: no wait on touch.
+        if (delay > 0 && touch.current) return;
+        handleOpenChange(true);
+      }}
       onMouseLeave={clearTimer}
       // A press ends the wait: opening mid-click would rebuild the text and
       // lose the click.
       onPointerDownCapture={clearTimer}
-      // On touch the hover comes after the press, just before the click.
-      onClickCapture={clearTimer}
       {...props}
     >
       {children}
@@ -128,9 +134,9 @@ function TextWithDeferTooltip({
             ...tooltipStyles,
           }}
           overTrigger={overTrigger}
-          // React bubbles a click through the portal: without this, a click in
-          // the tooltip would follow a link around the text.
-          onClick={e => e.stopPropagation()}
+          // Outside its row, a click in the tooltip is not a click on the row
+          // (React bubbles it there through the portal).
+          onClick={outsideOf ? e => e.stopPropagation() : undefined}
         >
           {children}
         </TooltipContent>
