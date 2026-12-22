@@ -17,12 +17,14 @@ SidebarTree is a foldable tree of sidebar rows: a leaf is a link, a branch is a 
 - Mark the open item with `active`, so it shows and its branches stay unfolded.
 - Give the branch the icon and leave its leaves without one, so their labels line up under the branch's label.
 - Set `expandAll` while a search is on, so every match shows.
+- Set `isSearchable` on a branch with many rows: a search button shows on hover in place of its count; it swaps the label for an input ("Search in: {label}") that filters that branch's rows (no match shows one muted "Nothing found" row). Esc clears it and brings the label back.
+- To run the search yourself (a server, a wider match), pass `onSearch(node, query)` on the tree, or `onSearch(query)` on one branch (it wins), and answer with that branch's `children`. Each keystroke calls it; the end of a search calls it with `''`. Debounce in the app if it fetches.
 - Leave a branch with no rows out, or pass it with `children: []` (it is not drawn).
 
 ## Host provides
 
-- `nodes`: `{ id, label, icon?, href? | children?, count?, defaultExpanded?, active? }[]`
-- Optional `limit` (default 3; 0 shows all), `renderLink`, `onNavigate`, `expandAll`, `aria-label`
+- `nodes`: `{ id, label, icon?, href? | children?, count?, defaultExpanded?, active?, isSearchable?, onSearch? }[]`
+- Optional `limit` (default 3; 0 shows all), `renderLink`, `onNavigate`, `expandAll`, `onSearch`, `aria-label`
 
 ## Empty/loading
 

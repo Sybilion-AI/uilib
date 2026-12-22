@@ -7,6 +7,8 @@ import {
   useState,
 } from 'react';
 
+import { Search } from 'lucide-react';
+
 import { SidebarMenuButton } from '../SidebarMenuButton/SidebarMenuButton';
 import {
   SidebarMenuSub,
@@ -30,6 +32,15 @@ export type SidebarTreeNode = {
   /** A leaf: the open item. It is highlighted, never hidden behind
    * "Show N more", and every branch above it stays unfolded. */
   active?: boolean;
+  /** A branch: a search button shows on hover; it swaps the label for an
+   * input that filters this branch's rows. Esc clears it and brings the
+   * label back. */
+  isSearchable?: boolean;
+  /** A searchable branch: the app runs its search instead of the label
+   * match. Called with each query, and with '' when the search ends; the app
+   * answers by passing the results as this branch's `children`. Wins over
+   * the tree's `onSearch`. */
+  onSearch?: (query: string) => void;
 };
 
 export type SidebarTreeLinkProps = {
@@ -51,6 +62,9 @@ export type SidebarTreeProps = {
   onNavigate?: (node: SidebarTreeNode) => void;
   /** Unfold every branch and show every row (a search is on). */
   expandAll?: boolean;
+  /** Runs the search of every searchable branch that has no `onSearch` of
+   * its own, in place of the label match; see `SidebarTreeNode.onSearch`. */
+  onSearch?: (node: SidebarTreeNode, query: string) => void;
   'aria-label'?: string;
   className?: string;
 };
@@ -66,6 +80,22 @@ function holdsActive(node: SidebarTreeNode): boolean {
 /** The rows that are drawn: a branch with no drawable rows is left out. */
 function drawn(nodes: SidebarTreeNode[]): SidebarTreeNode[] {
   return nodes.filter(n => !n.children || drawn(n.children).length > 0);
+}
+
+/** The rows whose label, or a row under them, holds `query` (any case).
+ * A branch whose own label matches keeps all its rows. */
+export function sidebarTreeFiltered(
+  nodes: SidebarTreeNode[],
+  query: string,
+): SidebarTreeNode[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return nodes;
+  return nodes.flatMap(n => {
+    if (n.label.toLowerCase().includes(q)) return [n];
+    if (!n.children) return [];
+    const children = sidebarTreeFiltered(n.children, q);
+    return drawn(children).length > 0 ? [{ ...n, children }] : [];
+  });
 }
 
 /** The rows a branch shows: the first `limit`, plus any that hold the open item. */
@@ -94,6 +124,7 @@ export function SidebarTree({
   renderLink = defaultLink,
   onNavigate,
   expandAll = false,
+  onSearch,
   className,
   ...rest
 }: SidebarTreeProps) {
@@ -107,6 +138,7 @@ export function SidebarTree({
         limit={limit}
         renderLink={renderLink}
         onNavigate={onNavigate}
+        onSearch={onSearch}
         expandAll={expandAll}
       />
     </SidebarMenuSub>
@@ -116,18 +148,38 @@ export function SidebarTree({
 type Shared = Required<
   Pick<SidebarTreeProps, 'limit' | 'renderLink' | 'expandAll'>
 > &
-  Pick<SidebarTreeProps, 'onNavigate'>;
+  Pick<SidebarTreeProps, 'onNavigate' | 'onSearch'>;
 
 function Rows({ nodes, ...props }: Shared & { nodes: SidebarTreeNode[] }) {
+  // A branch being searched stays drawn when the app's search leaves it no
+  // rows, so its input and "Nothing found" stay on screen.
+  const [searchingIds, setSearchingIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const setSearchingId = (id: string, on: boolean) =>
+    setSearchingIds(prev => {
+      if (prev.has(id) === on) return prev;
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   return (
     <>
-      {drawn(nodes).map(node =>
-        node.children ? (
-          <Branch key={node.id} node={node} {...props} />
-        ) : (
-          <Leaf key={node.id} node={node} {...props} />
-        ),
-      )}
+      {nodes
+        .filter(n => drawn([n]).length > 0 || searchingIds.has(n.id))
+        .map(node =>
+          node.children ? (
+            <Branch
+              key={node.id}
+              node={node}
+              {...props}
+              onSearchingChange={on => setSearchingId(node.id, on)}
+            />
+          ) : (
+            <Leaf key={node.id} node={node} {...props} />
+          ),
+        )}
     </>
   );
 }
@@ -158,9 +210,19 @@ function Leaf({
   );
 }
 
-function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
+function Branch({
+  node,
+  onSearchingChange,
+  ...props
+}: Shared & {
+  node: SidebarTreeNode;
+  onSearchingChange: (on: boolean) => void;
+}) {
   const [folded, setFolded] = useState<boolean | null>(null);
   const [all, setAll] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const head = useRef<HTMLDivElement>(null);
   // "Show N more" unmounts itself: move focus to the first row it revealed.
   const revealed = useRef<{ list: Element; index: number } | null>(null);
   useEffect(() => {
@@ -169,39 +231,111 @@ function Branch({ node, ...props }: Shared & { node: SidebarTreeNode }) {
     const row = r?.list.children[r.index];
     row?.querySelector<HTMLElement>('a, button')?.focus();
   }, [all]);
-  const rows = drawn(node.children ?? []);
+  const allRows = drawn(node.children ?? []);
+  const filtering = searching && query.trim() !== '';
+  const treeSearch = props.onSearch;
+  const search: ((q: string) => void) | undefined =
+    node.onSearch ?? (treeSearch ? q => treeSearch(node, q) : undefined);
+  // The app's search answers with `children`; otherwise match the labels.
+  const rows =
+    filtering && !search ? drawn(sidebarTreeFiltered(allRows, query)) : allRows;
   const locked = holdsActive(node);
   const open =
     props.expandAll ||
     locked ||
+    searching ||
     (folded === null ? !!node.defaultExpanded : !folded);
-  const count = node.count ?? rows.length;
-  const { shown, more } = sidebarTreeShown(
-    rows,
-    props.limit,
-    all || props.expandAll,
-  );
+  const count = node.count ?? allRows.length;
+  // A search shows every match, unfolded.
+  const expandAll = props.expandAll || filtering;
+  const { shown, more } = sidebarTreeShown(rows, props.limit, all || expandAll);
+  const searchable = node.isSearchable === true;
+  const stopSearch = (refocus: boolean) => {
+    setSearching(false);
+    onSearchingChange(false);
+    if (query !== '') search?.('');
+    setQuery('');
+    if (refocus) head.current?.querySelector('button')?.focus();
+  };
   return (
     <SidebarMenuSubItem>
-      <SidebarMenuButton
-        type="button"
-        hasSubItems
-        isExpanded={open}
-        icon={node.icon}
-        className={S.row}
-        aria-label={`${node.label}, ${count}`}
-        onClick={() => {
-          // Forced open (holds the open row, or expandAll): a click would
-          // only store a fold the person never sees, so ignore it.
-          if (!locked && !props.expandAll) setFolded(open);
-        }}
-        addon={<span className={S.count}>{count}</span>}
+      <div
+        ref={head}
+        className={cn(
+          S.head,
+          searchable && S.searchable,
+          searching && S.searching,
+          node.icon != null && S.withIcon,
+        )}
       >
-        {node.label}
-      </SidebarMenuButton>
+        <SidebarMenuButton
+          type="button"
+          hasSubItems
+          isExpanded={open}
+          icon={node.icon}
+          className={S.row}
+          aria-label={`${node.label}, ${count}`}
+          onClick={() => {
+            // Forced open (holds the open row, expandAll, or a search): a
+            // click would only store a fold the person never sees, so ignore it.
+            if (!locked && !props.expandAll && !searching) setFolded(open);
+          }}
+          addon={<span className={S.count}>{count}</span>}
+        >
+          <span className={S.branchLabel}>{node.label}</span>
+        </SidebarMenuButton>
+        {searchable && searching ? (
+          <input
+            className={S.search}
+            type="text"
+            autoFocus
+            placeholder={`Search in: ${node.label}`}
+            aria-label={`Search in: ${node.label}`}
+            value={query}
+            onChange={e => {
+              setQuery(e.target.value);
+              search?.(e.target.value);
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                stopSearch(true);
+              }
+            }}
+            onBlur={() => {
+              // Left with nothing typed: the label comes back.
+              if (query.trim() === '') stopSearch(false);
+            }}
+          />
+        ) : null}
+        {searchable && !searching ? (
+          <button
+            type="button"
+            className={S.searchButton}
+            aria-label={`Search in: ${node.label}`}
+            title={`Search in: ${node.label}`}
+            onClick={() => {
+              // Stays unfolded once the search ends.
+              setFolded(false);
+              setSearching(true);
+              onSearchingChange(true);
+            }}
+          >
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
       {open ? (
         <SidebarMenuSub>
-          <Rows nodes={shown} {...props} />
+          <Rows nodes={shown} {...props} expandAll={expandAll} />
+          {filtering && rows.length === 0 ? (
+            <SidebarMenuSubItem>
+              <div className={cn(S.row, S.empty)} role="status">
+                Nothing found
+              </div>
+            </SidebarMenuSubItem>
+          ) : null}
           {more > 0 ? (
             <SidebarMenuSubItem>
               <SidebarMenuButton

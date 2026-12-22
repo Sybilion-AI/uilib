@@ -32,6 +32,7 @@ export { SidebarMenuSubButton } from './SidebarMenuSubButton/SidebarMenuSubButto
 export {
   SidebarTree,
   sidebarTreeShown,
+  sidebarTreeFiltered,
   type SidebarTreeLinkProps,
   type SidebarTreeNode,
   type SidebarTreeProps,

@@ -1,6 +1,9 @@
+import { useState } from 'react';
+
 import {
   SidebarTree,
   type SidebarTreeNode,
+  sidebarTreeFiltered,
   sidebarTreeShown,
 } from '#uilib/components/ui/Sidebar/Sidebar';
 import '@testing-library/jest-dom';
@@ -139,6 +142,91 @@ describe('SidebarTree', () => {
     expect(chat).toHaveAttribute('data-router', '');
     fireEvent.click(chat);
     expect(followed).toEqual(['Chat']);
+  });
+
+  it('searches a searchable branch in place of its label, Esc ends it', () => {
+    const nodes = tree();
+    nodes[2] = { ...nodes[2], isSearchable: true };
+    render(<SidebarTree nodes={nodes} />);
+    expect(
+      screen.queryByRole('button', { name: 'Search in: Reports' }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Search in: Documents' }),
+    );
+    const input = screen.getByPlaceholderText('Search in: Documents');
+    expect(input).toHaveFocus();
+    expect(branch('Documents')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.change(input, { target: { value: 'doc 4' } });
+    expect(
+      screen.getAllByRole('link', { name: /^Doc/ }).map(a => a.textContent),
+    ).toEqual(['Doc 4']);
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(screen.queryAllByRole('link', { name: /^Doc/ })).toHaveLength(0);
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing found');
+    fireEvent.change(input, { target: { value: 'doc' } });
+    expect(screen.queryByText('Nothing found')).toBeNull();
+    // Every match shows, with no "Show N more".
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(5);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByPlaceholderText('Search in: Documents')).toBeNull();
+    expect(branch('Documents')).toHaveFocus();
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(3);
+  });
+
+  it("runs the app's search: the item's own handler, else the tree's", () => {
+    const calls: string[] = [];
+    function App() {
+      const [docs, setDocs] = useState(tree()[2].children ?? []);
+      const nodes = tree();
+      nodes[1] = {
+        ...nodes[1],
+        isSearchable: true,
+        onSearch: q => calls.push(`own:${q}`),
+      };
+      nodes[2] = { ...nodes[2], isSearchable: true, children: docs };
+      return (
+        <SidebarTree
+          nodes={nodes}
+          onSearch={(node, q) => {
+            calls.push(`${node.id}:${q}`);
+            setDocs(q === '' ? (tree()[2].children ?? []) : []);
+          }}
+        />
+      );
+    }
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search in: Reports' }));
+    fireEvent.change(screen.getByPlaceholderText('Search in: Reports'), {
+      target: { value: 'a' },
+    });
+    // The app's handler runs instead of the label match.
+    expect(screen.getByRole('link', { name: 'Report A' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByPlaceholderText('Search in: Reports'), {
+      key: 'Escape',
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Search in: Documents' }),
+    );
+    const input = screen.getByPlaceholderText('Search in: Documents');
+    fireEvent.change(input, { target: { value: 'x' } });
+    // No results: the branch stays, with one muted row.
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing found');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(calls).toEqual(['own:a', 'own:', 'documents:x', 'documents:']);
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(3);
+  });
+
+  it('sidebarTreeFiltered keeps branches that hold a match', () => {
+    const rows: SidebarTreeNode[] = [
+      leaf('Alpha'),
+      { id: 'g', label: 'Group', children: [leaf('Beta'), leaf('Gamma')] },
+    ];
+    expect(sidebarTreeFiltered(rows, 'BET')).toEqual([
+      { id: 'g', label: 'Group', children: [leaf('Beta')] },
+    ]);
+    expect(sidebarTreeFiltered(rows, 'group')).toEqual([rows[1]]);
+    expect(sidebarTreeFiltered(rows, '  ')).toBe(rows);
   });
 
   it('sidebarTreeShown keeps rows that hold the open item', () => {
