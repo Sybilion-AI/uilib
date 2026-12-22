@@ -33,3 +33,82 @@
 // recolours every row inside it).
 .tree .more.row:not(:hover)
   color var(--muted-foreground)
+
+// A searchable branch: its fold row, the search button over its count (on
+// hover or focus) and, while a search is on, an input in place of its label.
+.head
+  position relative
+
+// The row stays tinted while the pointer is on its search button or input.
+.tree .head:hover > .row,
+.tree .head:focus-within > .row
+  background-color var(--sidebar-accent)
+  color var(--sidebar-accent-foreground)
+
+.searchButton
+  position absolute
+  top 50%
+  // Past the row's padding, its chevron and the gap before it.
+  right calc(var(--p-2) + var(--p-4) + var(--p-2))
+  transform translateY(-50%)
+  display flex
+  align-items center
+  justify-content center
+  width var(--p-5)
+  height var(--p-5)
+  padding 0
+  border 0
+  border-radius 0.375rem
+  background transparent
+  color inherit
+  cursor pointer
+  opacity 0
+  focus-outline()
+
+  & > svg
+    opacity 0.5
+
+  &:hover > svg
+    opacity 1
+
+.head:hover > .searchButton,
+.searchButton:focus-visible
+  opacity 1
+
+// The search button takes the count's place while it shows.
+.searchable:hover .count,
+.searchable:has(> .searchButton:focus-visible) .count,
+.searching .count
+  visibility hidden
+
+.searching .branchLabel
+  visibility hidden
+
+.search
+  position absolute
+  top 0
+  bottom 0
+  left var(--p-2)
+  right calc(var(--p-2) + var(--p-4) + var(--p-2))
+  min-width 0
+  margin 0
+  padding 0
+  border 0
+  outline none
+  background transparent
+  box-shadow none
+  color inherit
+  font inherit
+  font-size 0.8125rem
+  font-weight 400
+
+  &::placeholder
+    color var(--muted-foreground)
+
+// No ring: the input sits on the tinted row, which already shows it is on.
+.head > .search:focus,
+.head > .search:focus-visible
+  outline none
+
+.withIcon > .search
+  left calc(var(--p-2) + var(--p-4) + var(--p-2))

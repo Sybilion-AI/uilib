@@ -63,6 +63,7 @@ function nodes(activeId: string, query: string): SidebarTreeNode[] {
       label: g.label,
       icon: <Icon {...icon} />,
       defaultExpanded: g.open,
+      isSearchable: true,
       children: ITEMS[g.id]
         .filter(name => name.toLowerCase().includes(q))
         .map(name => {
