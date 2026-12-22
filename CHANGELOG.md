@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.10.0](https://github.com/Sybilion-AI/uilib/compare/v1.9.8...v1.10.0) (2026-12-22)
+
+
+### Features
+
+* **sidebar:** round the tree's line into the last row (ENG-2912) ([#51](https://github.com/Sybilion-AI/uilib/issues/51)) ([3d19f9d](https://github.com/Sybilion-AI/uilib/commit/3d19f9d9e013307bf3f53a72f286d3d2dadd2e23))
+* **sidebar:** SidebarTree, compact rows on one grid, title tooltip beside the row (ENG-2912) ([#50](https://github.com/Sybilion-AI/uilib/issues/50)) ([73326fa](https://github.com/Sybilion-AI/uilib/commit/73326fac24cdeb843fafd297f5e7efaf65de39de))
+
 ### [1.9.8](https://github.com/Sybilion-AI/uilib/compare/v1.9.7...v1.9.8) (2026-12-18)
 
 

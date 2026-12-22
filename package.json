@@ -1,6 +1,6 @@
 {
   "name": "@sybilion/uilib",
-  "version": "1.9.8",
+  "version": "1.10.0",
   "description": "Sybilion Design System — React UI components (Vite + Stylus)",
   "publishConfig": {
     "access": "public",
