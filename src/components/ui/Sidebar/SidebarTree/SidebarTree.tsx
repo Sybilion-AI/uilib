@@ -288,7 +288,8 @@ function Branch({
     onSearchingChange(false);
     if (query !== '') search?.('');
     setQuery('');
-    if (refocus) head.current?.querySelector('button')?.focus();
+    // A linked branch's link: its chevron goes while it has no rows.
+    if (refocus) head.current?.querySelector<HTMLElement>('a, button')?.focus();
   };
   const toggle = () => {
     // Forced open (holds the open row, expandAll, or a search): a click would
