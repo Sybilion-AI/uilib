@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.10.2](https://github.com/Sybilion-AI/uilib/compare/v1.10.0...v1.10.2) (2026-12-22)
+
+
+### Features
+
+* **sidebar:** SidebarTree isSearchable branches ([#52](https://github.com/Sybilion-AI/uilib/issues/52)) ([f50dd81](https://github.com/Sybilion-AI/uilib/commit/f50dd81da8e82e61cd8ec0135e658ab8b10dd70a))
+
 ### [1.10.1](https://github.com/Sybilion-AI/uilib/compare/v1.10.0...v1.10.1) (2026-12-22)
 
 
