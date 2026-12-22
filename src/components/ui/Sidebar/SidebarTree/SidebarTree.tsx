@@ -10,6 +10,7 @@ import {
 import { Search } from 'lucide-react';
 
 import { SidebarMenuButton } from '../SidebarMenuButton/SidebarMenuButton';
+import { SidebarMenuRow } from '../SidebarMenuRow/SidebarMenuRow';
 import {
   SidebarMenuSub,
   SidebarMenuSubItem,
@@ -21,15 +22,17 @@ export type SidebarTreeNode = {
   id: string;
   label: string;
   icon?: ReactNode;
-  /** A leaf: the address it opens. */
+  /** The address it opens. A branch with one is a link too: following it
+   * also unfolds the branch, and a chevron of its own only folds. */
   href?: string;
-  /** A branch: its rows. A branch with none is left out. */
+  /** A branch: its rows. A branch with none is left out, or, with `href`,
+   * has no chevron. */
   children?: SidebarTreeNode[];
   /** A branch: the number shown beside its label (defaults to its rows). */
   count?: number;
   /** A branch: unfolded until the person folds it. */
   defaultExpanded?: boolean;
-  /** A leaf: the open item. It is highlighted, never hidden behind
+  /** A leaf, or a branch with `href`: the open item. It is highlighted, never hidden behind
    * "Show N more", and every branch above it stays unfolded. */
   active?: boolean;
   /** A branch: a search button shows on hover; it swaps the label for an
@@ -58,7 +61,7 @@ export type SidebarTreeProps = {
   limit?: number;
   /** The link a leaf renders (a router's Link); a plain `<a>` by default. */
   renderLink?: (props: SidebarTreeLinkProps) => ReactElement;
-  /** A leaf was followed. */
+  /** A leaf, or a branch with `href`, was followed. */
   onNavigate?: (node: SidebarTreeNode) => void;
   /** Unfold every branch and show every row (a search is on). */
   expandAll?: boolean;
@@ -77,9 +80,12 @@ function holdsActive(node: SidebarTreeNode): boolean {
   return node.active === true || (node.children ?? []).some(holdsActive);
 }
 
-/** The rows that are drawn: a branch with no drawable rows is left out. */
+/** The rows that are drawn: a branch with no drawable rows is left out,
+ * unless it is a page itself. */
 function drawn(nodes: SidebarTreeNode[]): SidebarTreeNode[] {
-  return nodes.filter(n => !n.children || drawn(n.children).length > 0);
+  return nodes.filter(
+    n => !n.children || n.href !== undefined || drawn(n.children).length > 0,
+  );
 }
 
 /** The rows whose label, or a row under them, holds `query` (any case).
@@ -114,7 +120,8 @@ export function sidebarTreeShown(
 
 /**
  * A foldable tree for the sidebar, built from SidebarMenuSub rows: a leaf is a
- * link, a branch a fold button with its count. A long branch shows `limit`
+ * link, a branch a fold button with its count (or, with `href`, a link with a
+ * chevron of its own). A long branch shows `limit`
  * rows and "Show N more". The open leaf is highlighted and keeps its branches
  * unfolded.
  */
@@ -184,28 +191,51 @@ function Rows({ nodes, ...props }: Shared & { nodes: SidebarTreeNode[] }) {
   );
 }
 
+/** The link of a leaf, or of a branch with `href`. */
+function RowLink({
+  node,
+  addon,
+  renderLink,
+  onFollow,
+}: Pick<Shared, 'renderLink'> & {
+  node: SidebarTreeNode;
+  addon?: ReactNode;
+  onFollow: () => void;
+}) {
+  const active = node.active === true;
+  return (
+    <SidebarMenuButton
+      asChild
+      isActive={active}
+      icon={node.icon}
+      addon={addon}
+      className={S.row}
+    >
+      {renderLink({
+        href: node.href ?? '#',
+        title: node.label,
+        'aria-current': active ? 'page' : undefined,
+        onClick: onFollow,
+        children: (
+          <span className={cn(S.label, S.branchLabel)}>{node.label}</span>
+        ),
+      })}
+    </SidebarMenuButton>
+  );
+}
+
 function Leaf({
   node,
   renderLink,
   onNavigate,
 }: Shared & { node: SidebarTreeNode }) {
-  const active = node.active === true;
   return (
     <SidebarMenuSubItem>
-      <SidebarMenuButton
-        asChild
-        isActive={active}
-        icon={node.icon}
-        className={S.row}
-      >
-        {renderLink({
-          href: node.href ?? '#',
-          title: node.label,
-          'aria-current': active ? 'page' : undefined,
-          onClick: () => onNavigate?.(node),
-          children: <span className={S.label}>{node.label}</span>,
-        })}
-      </SidebarMenuButton>
+      <RowLink
+        node={node}
+        renderLink={renderLink}
+        onFollow={() => onNavigate?.(node)}
+      />
     </SidebarMenuSubItem>
   );
 }
@@ -239,7 +269,10 @@ function Branch({
   // The app's search answers with `children`; otherwise match the labels.
   const rows =
     filtering && !search ? drawn(sidebarTreeFiltered(allRows, query)) : allRows;
-  const locked = holdsActive(node);
+  const linked = node.href !== undefined;
+  const hasRows = allRows.length > 0 || searching;
+  // Open itself, a linked branch still folds; an open row under it does not.
+  const locked = (node.children ?? []).some(holdsActive);
   const open =
     props.expandAll ||
     locked ||
@@ -249,14 +282,21 @@ function Branch({
   // A search shows every match, unfolded.
   const expandAll = props.expandAll || filtering;
   const { shown, more } = sidebarTreeShown(rows, props.limit, all || expandAll);
-  const searchable = node.isSearchable === true;
+  const searchable = node.isSearchable === true && hasRows;
   const stopSearch = (refocus: boolean) => {
     setSearching(false);
     onSearchingChange(false);
     if (query !== '') search?.('');
     setQuery('');
-    if (refocus) head.current?.querySelector('button')?.focus();
+    // A linked branch's link: its chevron goes while it has no rows.
+    if (refocus) head.current?.querySelector<HTMLElement>('a, button')?.focus();
   };
+  const toggle = () => {
+    // Forced open (holds the open row, expandAll, or a search): a click would
+    // only store a fold the person never sees, so ignore it.
+    if (!locked && !props.expandAll && !searching) setFolded(open);
+  };
+  const countLabel = <span className={S.count}>{count}</span>;
   return (
     <SidebarMenuSubItem>
       <div
@@ -268,22 +308,38 @@ function Branch({
           node.icon != null && S.withIcon,
         )}
       >
-        <SidebarMenuButton
-          type="button"
-          hasSubItems
-          isExpanded={open}
-          icon={node.icon}
-          className={S.row}
-          aria-label={`${node.label}, ${count}`}
-          onClick={() => {
-            // Forced open (holds the open row, expandAll, or a search): a
-            // click would only store a fold the person never sees, so ignore it.
-            if (!locked && !props.expandAll && !searching) setFolded(open);
-          }}
-          addon={<span className={S.count}>{count}</span>}
-        >
-          <span className={S.branchLabel}>{node.label}</span>
-        </SidebarMenuButton>
+        {linked ? (
+          <SidebarMenuRow
+            isActive={node.active === true}
+            isExpanded={open}
+            onToggle={hasRows ? toggle : undefined}
+            toggleAt="end"
+            name={node.label}
+          >
+            <RowLink
+              node={node}
+              addon={hasRows ? countLabel : undefined}
+              renderLink={props.renderLink}
+              onFollow={() => {
+                setFolded(false);
+                props.onNavigate?.(node);
+              }}
+            />
+          </SidebarMenuRow>
+        ) : (
+          <SidebarMenuButton
+            type="button"
+            hasSubItems
+            isExpanded={open}
+            icon={node.icon}
+            className={S.row}
+            aria-label={`${node.label}, ${count}`}
+            onClick={toggle}
+            addon={countLabel}
+          >
+            <span className={S.branchLabel}>{node.label}</span>
+          </SidebarMenuButton>
+        )}
         {searchable && searching ? (
           <input
             className={S.search}
@@ -326,7 +382,7 @@ function Branch({
           </button>
         ) : null}
       </div>
-      {open ? (
+      {open && hasRows ? (
         <SidebarMenuSub>
           <Rows nodes={shown} {...props} expandAll={expandAll} />
           {filtering && rows.length === 0 ? (

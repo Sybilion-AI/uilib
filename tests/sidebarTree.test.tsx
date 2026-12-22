@@ -236,4 +236,67 @@ describe('SidebarTree', () => {
     expect(more).toBe(1);
     expect(sidebarTreeShown(rows, 0, false).more).toBe(0);
   });
+
+  describe('a branch with href', () => {
+    const linked = (
+      children: SidebarTreeNode[],
+      active = false,
+    ): SidebarTreeNode => ({
+      id: 'plan',
+      label: 'Resin plan',
+      href: '/x/plan',
+      active,
+      children,
+    });
+
+    it('opens its page and unfolds; its chevron only folds', () => {
+      const onNavigate = jest.fn();
+      render(
+        <SidebarTree
+          nodes={[linked([leaf('Report A')])]}
+          onNavigate={onNavigate}
+        />,
+      );
+      const link = screen.getByRole('link', { name: /^Resin plan/ });
+      expect(link).toHaveAttribute('href', '/x/plan');
+      expect(screen.queryByText('Report A')).not.toBeInTheDocument();
+      fireEvent.click(link);
+      expect(onNavigate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'plan' }),
+      );
+      expect(screen.getByText('Report A')).toBeInTheDocument();
+      fireEvent.click(link);
+      expect(screen.getByText('Report A')).toBeInTheDocument();
+      onNavigate.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Fold Resin plan' }));
+      expect(screen.queryByText('Report A')).not.toBeInTheDocument();
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    it('folds while it is the open item, not while a row under it is', () => {
+      const { rerender } = render(
+        <SidebarTree nodes={[linked([leaf('Report A')], true)]} />,
+      );
+      expect(screen.getByRole('link', { name: /^Resin plan/ })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Unfold Resin plan' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Fold Resin plan' }));
+      expect(screen.queryByText('Report A')).not.toBeInTheDocument();
+      rerender(<SidebarTree nodes={[linked([leaf('Report A', true)])]} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Fold Resin plan' }));
+      expect(screen.getByText('Report A')).toBeInTheDocument();
+    });
+
+    it('stays, with no chevron, when it has no rows', () => {
+      render(<SidebarTree nodes={[linked([])]} />);
+      expect(
+        screen.getByRole('link', { name: 'Resin plan' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+  });
 });

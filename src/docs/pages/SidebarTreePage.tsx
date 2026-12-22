@@ -1,9 +1,17 @@
 import { useState } from 'react';
 
+import { Button } from '#uilib/components/ui/Button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#uilib/components/ui/DropdownMenu';
 import { Input } from '#uilib/components/ui/Input';
 import { PageContentSection } from '#uilib/components/ui/Page';
 import {
   SidebarMenuButton,
+  SidebarMenuRow,
   SidebarTree,
   type SidebarTreeNode,
 } from '#uilib/components/ui/Sidebar/Sidebar';
@@ -13,7 +21,7 @@ import {
   Database,
   FileText,
   Lightbulb,
-  MessageSquare,
+  MoreHorizontal,
   TrendingUp,
 } from 'lucide-react';
 
@@ -49,16 +57,9 @@ const GROUPS = [
 
 function nodes(activeId: string, query: string): SidebarTreeNode[] {
   const q = query.trim().toLowerCase();
-  return [
-    {
-      id: 'chat',
-      label: 'Chat',
-      href: '#chat',
-      icon: <MessageSquare {...icon} />,
-      active: activeId === 'chat',
-    },
+  return (
     // The icon says the kind once, on the branch; its rows line up with its label.
-    ...GROUPS.map(({ icon: Icon, ...g }) => ({
+    GROUPS.map(({ icon: Icon, ...g }) => ({
       id: g.id,
       label: g.label,
       icon: <Icon {...icon} />,
@@ -75,13 +76,18 @@ function nodes(activeId: string, query: string): SidebarTreeNode[] {
             active: activeId === id,
           };
         }),
-    })),
-  ];
+      // Documents is a page as well: its row is a link with its own chevron.
+      ...(g.id === 'documents'
+        ? { href: '#documents', active: activeId === 'documents' }
+        : {}),
+    }))
+  );
 }
 
 export default function SidebarTreePage() {
   const [activeId, setActiveId] = useState('chat');
   const [query, setQuery] = useState('');
+  const [unfolded, setUnfolded] = useState(true);
 
   return (
     <>
@@ -113,26 +119,68 @@ export default function SidebarTreePage() {
               onChange={e => setQuery(e.target.value)}
             />
           </div>
-          <SidebarMenuButton type="button" icon={<TrendingUp {...icon} />}>
-            Steel price
-          </SidebarMenuButton>
-          <SidebarTree
-            aria-label="Steel price: chat and items"
-            nodes={nodes(activeId, query)}
-            expandAll={query.trim() !== ''}
-            onNavigate={node => setActiveId(node.id)}
-            renderLink={({ children, onClick, ...props }) => (
+          {/* The chat: its own page, with a More menu, and its items under it. */}
+          <SidebarMenuRow
+            isActive={activeId === 'chat'}
+            isExpanded={unfolded}
+            onToggle={() => setUnfolded(v => !v)}
+            name="Steel price"
+            action={
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon
+                    aria-label="More for Steel price"
+                  >
+                    <MoreHorizontal {...icon} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem>Rename</DropdownMenuItem>
+                  <DropdownMenuItem>Archive</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
+          >
+            <SidebarMenuButton
+              asChild
+              isActive={activeId === 'chat'}
+              icon={<TrendingUp {...icon} />}
+            >
               <a
-                {...props}
+                href="#chat"
+                aria-current={activeId === 'chat' ? 'page' : undefined}
                 onClick={e => {
                   e.preventDefault();
-                  onClick?.();
+                  setActiveId('chat');
+                  setUnfolded(true);
                 }}
               >
-                {children}
+                <span>Steel price</span>
               </a>
-            )}
-          />
+            </SidebarMenuButton>
+          </SidebarMenuRow>
+          {unfolded ? (
+            <SidebarTree
+              aria-label="Steel price: items"
+              nodes={nodes(activeId, query)}
+              expandAll={query.trim() !== ''}
+              onNavigate={node => setActiveId(node.id)}
+              renderLink={({ children, onClick, ...props }) => (
+                <a
+                  {...props}
+                  onClick={e => {
+                    e.preventDefault();
+                    onClick?.();
+                  }}
+                >
+                  {children}
+                </a>
+              )}
+            />
+          ) : null}
         </div>
       </PageContentSection>
     </>
