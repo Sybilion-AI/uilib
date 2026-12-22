@@ -100,6 +100,9 @@ function TextWithDeferTooltip({
       className={className}
       onMouseEnter={() => handleOpenChange(true)}
       onMouseLeave={clearTimer}
+      // A press ends the wait: opening mid-click would rebuild the text and
+      // lose the click.
+      onPointerDownCapture={clearTimer}
       {...props}
     >
       {children}

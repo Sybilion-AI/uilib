@@ -78,7 +78,7 @@ describe('TextWithDeferTooltip', () => {
 describe('TextWithDeferTooltip delay and outside placement', () => {
   afterEach(() => jest.useRealTimers());
 
-  it('opens only after the delay, and not when the pointer leaves first', () => {
+  it('opens only after the delay', () => {
     jest.useFakeTimers();
     render(
       <TextWithDeferTooltip side="right" delay={300}>
@@ -97,7 +97,10 @@ describe('TextWithDeferTooltip delay and outside placement', () => {
     expect(content()).toBeInTheDocument();
   });
 
-  it('does not open when the pointer leaves before the delay', () => {
+  it.each([
+    ['the pointer leaves', fireEvent.mouseLeave],
+    ['a press starts', fireEvent.pointerDown],
+  ])('does not open when %s before the delay', (_, end) => {
     jest.useFakeTimers();
     render(
       <TextWithDeferTooltip side="right" delay={300}>
@@ -107,10 +110,12 @@ describe('TextWithDeferTooltip delay and outside placement', () => {
     const text = screen.getByText('A long title that does not fit');
     makeOverflowing(text);
     fireEvent.mouseEnter(text);
-    fireEvent.mouseLeave(text);
+    end(text);
     act(() => jest.advanceTimersByTime(500));
     expect(
       document.querySelector('[data-slot="tooltip-content"]'),
     ).not.toBeInTheDocument();
+    // The text was not rebuilt, so the click still lands on it.
+    expect(text).toBeInTheDocument();
   });
 });
