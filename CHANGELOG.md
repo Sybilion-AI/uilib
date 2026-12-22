@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.10.5](https://github.com/Sybilion-AI/uilib/compare/v1.10.4...v1.10.5) (2026-12-22)
+
+
+### Features
+
+* **sidebar:** SidebarMenuRow folds from the right by default ([#55](https://github.com/Sybilion-AI/uilib/issues/55)) ([e0f252f](https://github.com/Sybilion-AI/uilib/commit/e0f252fce19aecee3477e821d260d97a51c38fc1))
+
 ### [1.10.4](https://github.com/Sybilion-AI/uilib/compare/v1.10.3...v1.10.4) (2026-12-22)
 
 
