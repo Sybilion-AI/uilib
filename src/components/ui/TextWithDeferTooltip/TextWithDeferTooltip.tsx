@@ -103,6 +103,8 @@ function TextWithDeferTooltip({
       // A press ends the wait: opening mid-click would rebuild the text and
       // lose the click.
       onPointerDownCapture={clearTimer}
+      // On touch the hover comes after the press, just before the click.
+      onClickCapture={clearTimer}
       {...props}
     >
       {children}
@@ -122,6 +124,9 @@ function TextWithDeferTooltip({
           side={tooltipSide}
           sideOffset={offset}
           style={{
+            // The full text only: a click here must not reach a link around
+            // the text (React bubbles it through the portal).
+            pointerEvents: 'none',
             ...(maxWidth !== undefined && { maxWidth: `${maxWidth}px` }),
             ...tooltipStyles,
           }}

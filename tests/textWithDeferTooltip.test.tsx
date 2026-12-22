@@ -100,6 +100,7 @@ describe('TextWithDeferTooltip delay and outside placement', () => {
   it.each([
     ['the pointer leaves', fireEvent.mouseLeave],
     ['a press starts', fireEvent.pointerDown],
+    ['a tap clicks', fireEvent.click],
   ])('does not open when %s before the delay', (_, end) => {
     jest.useFakeTimers();
     render(
