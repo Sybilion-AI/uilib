@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.10.1](https://github.com/Sybilion-AI/uilib/compare/v1.10.0...v1.10.1) (2026-12-22)
+
+
+### Features
+
+* **sidebar:** SidebarTree isSearchable branches search their own rows ([14de58b](https://github.com/Sybilion-AI/uilib/commit/14de58bff041fa466307bf78bcde311b1ac39ec0))
+* **sidebar:** SidebarTree search shows Nothing found; app can run it via onSearch ([ecb915e](https://github.com/Sybilion-AI/uilib/commit/ecb915eb2accfc54e325251dd5ada769deeae9e2))
+
 ## [1.10.0](https://github.com/Sybilion-AI/uilib/compare/v1.9.8...v1.10.0) (2026-12-22)
 
 
