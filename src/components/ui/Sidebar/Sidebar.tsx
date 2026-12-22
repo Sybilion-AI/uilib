@@ -23,6 +23,10 @@ export {
   SidebarMenuBadge,
 } from './SidebarMenu/SidebarMenu';
 export { SidebarMenuButton } from './SidebarMenuButton/SidebarMenuButton';
+export {
+  SidebarMenuRow,
+  type SidebarMenuRowProps,
+} from './SidebarMenuRow/SidebarMenuRow';
 export { SidebarMenuAction } from './SidebarMenuAction/SidebarMenuAction';
 export {
   SidebarMenuSub,

@@ -1,0 +1,89 @@
+@import '../../../../lib/theme.styl';
+
+// The whole row is one tinted box: its chevron, its link and its action.
+.row
+  display flex
+  align-items center
+  min-width 0
+  min-height var(--sidebar-row-height, var(--p-8))
+  border-radius var(--p-3)
+  color var(--sidebar-foreground)
+
+  @media (hover: hover)
+    &:hover
+      background-color var(--sidebar-accent)
+      color var(--sidebar-accent-foreground)
+
+  &[data-active='true']
+    background-color var(--sidebar-accent)
+    color var(--sidebar-accent-foreground)
+
+  // The row is tinted, not the link in it. A name is shown as written.
+  &.row > [data-slot='sidebar-menu-button'][data-sidebar]
+    flex 1 1 auto
+    width auto
+    min-width 0
+    background-color transparent
+    font-size 0.8125rem
+
+    &:not([data-active='true'])
+      font-weight 400
+
+    & > span
+      text-transform none
+
+  // The link's own padding, less what the chevron beside it brings.
+  &.start > [data-slot='sidebar-menu-button'][data-sidebar]
+    padding-left 2px
+
+  &.end > [data-slot='sidebar-menu-button'][data-sidebar]
+    padding-right 0
+
+// Its middle is 16px in, where the line of a SidebarMenuSub under the row runs;
+// the link's icon starts 32px in, over the icons one level down.
+.toggle
+.noToggle
+  flex none
+  width 28px
+  height 28px
+  margin-left 2px
+
+.toggle
+  display flex
+  align-items center
+  justify-content center
+  padding 0
+  border 0
+  border-radius var(--p-2)
+  background transparent
+  color inherit
+  cursor pointer
+  focus-outline()
+
+  & > svg
+    opacity 0.5
+    transition transform 0.1s ease-out
+
+  &:hover > svg
+    opacity 1
+
+  &.expanded > svg
+    transform rotate(90deg)
+
+  // Over the chevron of a SidebarMenuButton: 8px from the end.
+  .end > &
+    width var(--p-8)
+    margin 0
+
+.action
+  display flex
+  flex none
+  padding-right 2px
+
+  @media (hover: hover) and (pointer: fine)
+    opacity 0
+
+    .row:hover > &,
+    .row:focus-within > &,
+    &:has([data-state='open'])
+      opacity 1
