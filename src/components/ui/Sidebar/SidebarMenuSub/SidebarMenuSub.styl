@@ -2,7 +2,8 @@
 
 // A level moves in by one grid step (a 16px icon and its 8px gap), so its
 // content starts under the label of the row above it, and its rows start 8px
-// before their content. The line runs down from the middle of that row's icon.
+// before their content. A line runs down from the middle of that row's icon
+// and turns into the last row with a rounded corner.
 .sidebarMenuSub
   position relative
   display flex
@@ -15,27 +16,33 @@
   margin 0 0 0 24px
   list-style none
 
-  border-color var(--sidebar-border)
-  border-left none
-
-  &::before
-    content ''
-    position absolute
-    // 24px back to the row above, then its 8px padding, half its icon, less
-    // half the line.
-    left -8.5px
-    top 0
-    bottom 0
-    width 1px
-    background var(--sidebar-border)
-    pointer-events none
-
   &[data-collapsible="icon"]
     display none
 
 .sidebarMenuSubItem
   position relative
   min-width 0
+
+  // Each row draws its piece of the line, over the 1px gap above it.
+  &::before
+    content ''
+    position absolute
+    // 24px back to the row above, then its 8px padding, half its icon, less
+    // half the line.
+    left -8.5px
+    top -1px
+    bottom 0
+    border-left 1px solid var(--sidebar-border)
+    pointer-events none
+
+  // The last one stops at the middle of its own row, not of its nested rows.
+  &:last-child::before
+    bottom auto
+    box-sizing border-box
+    width var(--p-2)
+    height calc(var(--sidebar-row-height, var(--p-8)) / 2 + 1px)
+    border-bottom 1px solid var(--sidebar-border)
+    border-bottom-left-radius var(--p-2)
 
   a:hover
     text-decoration: none;
