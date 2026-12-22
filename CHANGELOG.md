@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.10.4](https://github.com/Sybilion-AI/uilib/compare/v1.10.3...v1.10.4) (2026-12-22)
+
+
+### Features
+
+* **sidebar:** a parent row can be a link with its own chevron (ENG-2912) ([#54](https://github.com/Sybilion-AI/uilib/issues/54)) ([55bb457](https://github.com/Sybilion-AI/uilib/commit/55bb457ac4f0b020eb7889d3243ba3910db1dd4b))
+
 ### [1.10.3](https://github.com/Sybilion-AI/uilib/compare/v1.10.2...v1.10.3) (2026-12-22)
 
 ### [1.10.2](https://github.com/Sybilion-AI/uilib/compare/v1.10.0...v1.10.2) (2026-12-22)
