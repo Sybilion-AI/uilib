@@ -112,3 +112,12 @@
 
 .withIcon > .search
   left calc(var(--p-2) + var(--p-4) + var(--p-2))
+
+// A search with no matches: one muted row, not a link.
+.empty
+  display flex
+  align-items center
+  min-height var(--sidebar-row-height, var(--p-8))
+  padding var(--p-1) var(--p-2)
+  color var(--muted-foreground)
+  cursor default

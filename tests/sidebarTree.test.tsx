@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import {
   SidebarTree,
   type SidebarTreeNode,
@@ -159,12 +161,59 @@ describe('SidebarTree', () => {
     expect(
       screen.getAllByRole('link', { name: /^Doc/ }).map(a => a.textContent),
     ).toEqual(['Doc 4']);
+    fireEvent.change(input, { target: { value: 'zzz' } });
+    expect(screen.queryAllByRole('link', { name: /^Doc/ })).toHaveLength(0);
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing found');
     fireEvent.change(input, { target: { value: 'doc' } });
+    expect(screen.queryByText('Nothing found')).toBeNull();
     // Every match shows, with no "Show N more".
     expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(5);
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.queryByPlaceholderText('Search in: Documents')).toBeNull();
     expect(branch('Documents')).toHaveFocus();
+    expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(3);
+  });
+
+  it("runs the app's search: the item's own handler, else the tree's", () => {
+    const calls: string[] = [];
+    function App() {
+      const [docs, setDocs] = useState(tree()[2].children ?? []);
+      const nodes = tree();
+      nodes[1] = {
+        ...nodes[1],
+        isSearchable: true,
+        onSearch: q => calls.push(`own:${q}`),
+      };
+      nodes[2] = { ...nodes[2], isSearchable: true, children: docs };
+      return (
+        <SidebarTree
+          nodes={nodes}
+          onSearch={(node, q) => {
+            calls.push(`${node.id}:${q}`);
+            setDocs(q === '' ? (tree()[2].children ?? []) : []);
+          }}
+        />
+      );
+    }
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Search in: Reports' }));
+    fireEvent.change(screen.getByPlaceholderText('Search in: Reports'), {
+      target: { value: 'a' },
+    });
+    // The app's handler runs instead of the label match.
+    expect(screen.getByRole('link', { name: 'Report A' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByPlaceholderText('Search in: Reports'), {
+      key: 'Escape',
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Search in: Documents' }),
+    );
+    const input = screen.getByPlaceholderText('Search in: Documents');
+    fireEvent.change(input, { target: { value: 'x' } });
+    // No results: the branch stays, with one muted row.
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing found');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(calls).toEqual(['own:a', 'own:', 'documents:x', 'documents:']);
     expect(screen.getAllByRole('link', { name: /^Doc/ })).toHaveLength(3);
   });
 

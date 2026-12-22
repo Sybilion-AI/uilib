@@ -3,6 +3,7 @@
 interface CssExports {
   'branchLabel': string;
   'count': string;
+  'empty': string;
   'head': string;
   'label': string;
   'more': string;
