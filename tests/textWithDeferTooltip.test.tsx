@@ -119,4 +119,22 @@ describe('TextWithDeferTooltip delay and outside placement', () => {
     // The text was not rebuilt, so the click still lands on it.
     expect(text).toBeInTheDocument();
   });
+
+  it('keeps a click inside the tooltip from a link around the text', () => {
+    const onClick = jest.fn();
+    render(
+      <a href="#x" onClick={onClick}>
+        <TextWithDeferTooltip side="right">
+          A long title that does not fit
+        </TextWithDeferTooltip>
+      </a>,
+    );
+    const text = screen.getByText('A long title that does not fit');
+    makeOverflowing(text);
+    fireEvent.mouseEnter(text);
+    const content = document.querySelector('[data-slot="tooltip-content"]');
+    expect(content).toBeInTheDocument();
+    fireEvent.click(content as Element);
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });

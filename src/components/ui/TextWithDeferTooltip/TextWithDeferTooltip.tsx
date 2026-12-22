@@ -124,13 +124,13 @@ function TextWithDeferTooltip({
           side={tooltipSide}
           sideOffset={offset}
           style={{
-            // The full text only: a click here must not reach a link around
-            // the text (React bubbles it through the portal).
-            pointerEvents: 'none',
             ...(maxWidth !== undefined && { maxWidth: `${maxWidth}px` }),
             ...tooltipStyles,
           }}
           overTrigger={overTrigger}
+          // React bubbles a click through the portal: without this, a click in
+          // the tooltip would follow a link around the text.
+          onClick={e => e.stopPropagation()}
         >
           {children}
         </TooltipContent>
