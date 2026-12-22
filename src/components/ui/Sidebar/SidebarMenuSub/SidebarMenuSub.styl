@@ -1,17 +1,9 @@
 @import '../../../../lib/theme.styl';
 
-// Rows of every level are full width; a level is indented inside its rows by
-// one grid step (a 16px icon and its 8px gap), so its content starts under the
-// label of the row above it. The line runs under that row's icon. Three levels.
+// A level moves in by one grid step (a 16px icon and its 8px gap), so its
+// content starts under the label of the row above it, and its rows start 8px
+// before their content. The line runs down from the middle of that row's icon.
 .sidebarMenuSub
-  --sidebar-indent 24px
-
-  & &
-    --sidebar-indent 48px
-
-  & & &
-    --sidebar-indent 72px
-
   position relative
   display flex
   flex-direction column
@@ -20,8 +12,7 @@
   min-width 0
   padding 0
   padding-top 1px
-  margin-left 0
-  margin-right 0
+  margin 0 0 0 24px
   list-style none
 
   border-color var(--sidebar-border)
@@ -30,8 +21,9 @@
   &::before
     content ''
     position absolute
-    left calc(var(--sidebar-indent) - var(--p-1))
-    z-index 1
+    // 24px back to the row above, then its 8px padding, half its icon, less
+    // half the line.
+    left -8.5px
     top 0
     bottom 0
     width 1px
